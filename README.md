@@ -1,1 +1,57 @@
-# Log-Inference
+# OTA Lab — verification tasks
+
+Web console for verification tasks. A person pastes a bug description or log, picks a skill and a model, and watches a long-lived container run an agent. Follow-up prompts reuse that same container. Model configuration is injected once, when the container is created. Idle time or an explicit stop destroys it.
+
+V1 runs the container as a child process. The agent is a stub that speaks a line-oriented ACP-style protocol on stdin/stdout. It does not call a real model and it does not talk to devices.
+
+## Layout
+
+- `apps/api` — orchestrator, model provider, container runtime, HTTP API
+- `apps/web` — create, live execution, and result screens
+- `packages/shared` — skill/model catalog and Zod schemas aligned with `docs/openapi.yaml`
+- `docs/` — PRD, architecture, web prototype notes, OpenAPI, screenshots
+- `decisions.tsv` — decisions made while building V1
+- `scripts/e2e-smoke.sh` — curl smoke test against a running API
+
+## Run
+
+Requirements: Node.js 22+ and pnpm 10.
+
+```bash
+pnpm install
+pnpm dev
+```
+
+- API: [http://127.0.0.1:43110](http://127.0.0.1:43110/health)
+- Web: [http://127.0.0.1:43111](http://127.0.0.1:43111)
+
+The web app proxies `/api/v1` to the API, so the browser only needs the web port.
+
+Useful environment variables for the API:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `43110` | API listen port |
+| `HOST` | `0.0.0.0` | API bind address |
+| `DATA_DIR` | `./data` | Per-task workdirs and artifacts |
+| `IDLE_TIMEOUT_MINUTES` | `30` | Default idle timeout when a request omits `timeout_minutes` |
+| `IDLE_CHECK_INTERVAL_MS` | `5000` | How often the reaper scans for idle containers |
+| `MAX_CONTAINERS` | `4` | Concurrent running containers |
+
+Large logs are not pasted into `description` or `prompt` (both stay at 10000 characters). Upload the file instead:
+
+- `POST /api/v1/tasks` as `multipart/form-data` with text fields plus one `log` file, or
+- `POST /api/v1/tasks/{id}/imports` then `POST .../execute` with `import_filename`
+
+The orchestrator checks size (32 MiB per file, 64 MiB and 8 files per task), type (`.log`, `.txt`, or `.md`), and content (non-empty UTF-8 text, no NUL bytes) before it writes `workdir/imports/<name>`. The ACP prompt contains `IMPORT path=<absolute> bytes=<n> sha256=<hex>` only. The agent stream-reads that path and will not follow a symlink or `..` outside the task workdir.
+| `AGENT_FAST` | unset | Set to `1` to make the stub agent emit with almost no delay |
+
+## Test
+
+```bash
+pnpm test
+pnpm typecheck
+bash scripts/e2e-smoke.sh
+```
+
+The smoke script starts the API on port 43110 when nothing is listening, then proves create, SSE, execute-on-the-same-container, artifact download, and stop → 409. Idle reclaim is covered by `apps/api/test/idle.test.ts` with a manual clock (the production default stays 30 minutes).

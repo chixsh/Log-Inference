@@ -1,0 +1,431 @@
+openapi: 3.0.3
+info:
+  title: Agent Verification Task API
+  description: API for managing long-lived container based agent verification tasks
+  version: 1.0.0
+servers:
+  - url: /api/v1
+    description: API base path
+
+paths:
+  /tasks:
+    post:
+      summary: 创建任务
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '201':
+          description: 任务创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCreatedResponse'
+        '400':
+          description: 请求参数错误
+    get:
+      summary: 列出任务
+      operationId: listTasks
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [created, running, completed, failed, stopped]
+        - name: skill
+          in: query
+          schema:
+            type: string
+        - name: model
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [created_at, updated_at]
+            default: created_at
+      responses:
+        '200':
+          description: 任务列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskListResponse'
+
+  /tasks/{task_id}:
+    get:
+      summary: 获取任务详情
+      operationId: getTask
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - name: include_logs
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: log_lines
+          in: query
+          schema:
+            type: integer
+            default: 100
+      responses:
+        '200':
+          description: 任务详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+        '404':
+          description: 任务不存在
+
+  /tasks/{task_id}/execute:
+    post:
+      summary: 继续执行 / 下发指令
+      operationId: executeTask
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteRequest'
+      responses:
+        '202':
+          description: 指令已接受
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecuteResponse'
+        '404':
+          description: 任务不存在
+        '409':
+          description: 任务状态不允许执行
+
+  /tasks/{task_id}/stop:
+    post:
+      summary: 结束任务
+      operationId: stopTask
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StopRequest'
+      responses:
+        '200':
+          description: 任务已停止
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StopResponse'
+        '404':
+          description: 任务不存在
+
+  /tasks/{task_id}/artifacts:
+    get:
+      summary: 列出产物
+      operationId: listArtifacts
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: 产物列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Artifact'
+
+  /tasks/{task_id}/artifacts/{filename}:
+    get:
+      summary: 下载产物
+      operationId: getArtifact
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 文件内容
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: 产物不存在
+
+  /tasks/{task_id}/imports:
+    post:
+      summary: 上传外部日志到任务 workdir/imports
+      operationId: uploadTaskImport
+      description: |
+        Multipart form with one file field named log or file. The orchestrator checks
+        size (max 32 MiB; 64 MiB and 8 files per task), type (.log, .txt, or .md; text or
+        octet-stream), and content (non-empty UTF-8, no NUL bytes) before the file is
+        committed under workdir/imports/<safe_name>. Rejected uploads are not written there.
+        The response path is what a later execute or a multipart create puts in the ACP prompt.
+        Filenames containing slashes or .. are rejected. Symlinks that leave the workdir are rejected.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [log]
+              properties:
+                log:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: 文件已落盘
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportFile'
+        '400':
+          description: 文件名非法或路径逃逸
+        '404':
+          description: 任务不存在
+        '409':
+          description: 容器未运行或同名文件已存在
+        '413':
+          description: 超过单文件或任务配额
+
+  /tasks/{task_id}/logs/stream:
+    get:
+      summary: 实时日志流 (SSE)
+      operationId: streamLogs
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: SSE 日志流
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+components:
+  parameters:
+    TaskId:
+      name: task_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    CreateTaskRequest:
+      type: object
+      required:
+        - description
+        - skill
+        - model
+      properties:
+        description:
+          type: string
+          maxLength: 10000
+          description: Short BUG description. Logs larger than 10000 characters are uploaded as a file, not pasted here.
+        skill:
+          type: string
+          description: Skill 名称
+          example: verify-ota-flow
+        model:
+          type: string
+          description: 模型标识
+        timeout_minutes:
+          type: integer
+          default: 30
+          description: 空闲超时时间（分钟）
+        metadata:
+          type: object
+          additionalProperties: true
+          description: 自定义元数据
+
+    TaskCreatedResponse:
+      type: object
+      properties:
+        task_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [created]
+        container_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        skill:
+          type: string
+        model:
+          type: string
+
+    ImportFile:
+      type: object
+      properties:
+        filename:
+          type: string
+        path:
+          type: string
+          description: Absolute path inside the task workdir
+        size:
+          type: integer
+        sha256:
+          type: string
+
+    ExecuteRequest:
+      type: object
+      required:
+        - prompt
+      properties:
+        prompt:
+          type: string
+          maxLength: 10000
+          description: 追加指令。大日志不要放进此字段。
+        stream:
+          type: boolean
+          default: true
+        import_filename:
+          type: string
+          description: Filename already stored by POST /tasks/{task_id}/imports. The ACP prompt receives the absolute path, byte size, and sha256, not the file body.
+
+    ExecuteResponse:
+      type: object
+      properties:
+        accepted:
+          type: boolean
+        message:
+          type: string
+        execution_id:
+          type: string
+          format: uuid
+
+    TaskDetail:
+      type: object
+      properties:
+        task_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [created, running, completed, failed, stopped]
+        skill:
+          type: string
+        model:
+          type: string
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        last_activity:
+          type: string
+          format: date-time
+        container_id:
+          type: string
+        container_status:
+          type: string
+          enum: [running, stopped, unknown]
+        uptime_seconds:
+          type: integer
+        logs:
+          type: array
+          items:
+            type: string
+        artifacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Artifact'
+
+    Artifact:
+      type: object
+      properties:
+        filename:
+          type: string
+        size:
+          type: integer
+        content_type:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    StopRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+
+    StopResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [stopped]
+        stopped_at:
+          type: string
+          format: date-time
+
+    TaskListResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskSummary'
+
+    TaskSummary:
+      type: object
+      properties:
+        task_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        skill:
+          type: string
+        model:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
