@@ -60,16 +60,29 @@ export function parseAgentLine(line: string): AgentEvent | null {
   }
 }
 
+export function agentBackend(modelId: string): "grok" | "qoder" | undefined {
+  if (modelId === "grok-4.7" || modelId.startsWith("grok-")) return "grok";
+  if (modelId === "qmodel_38max") return "qoder";
+  return undefined;
+}
+
 export class ContainerRuntime {
   private readonly slots = new Map<string, Slot>();
 
-  constructor(private readonly agentEntry: string) {}
+  constructor(
+    private readonly agentEntry: string,
+    private readonly adapterEntry?: string,
+  ) {}
 
   async create(options: CreateContainerOptions): Promise<{ containerId: string; pid: number }> {
     fs.mkdirSync(options.workdir, { recursive: true });
     fs.writeFileSync(path.join(options.workdir, "config.toml"), options.injection.configToml, "utf8");
     const containerId = `cnt_${randomBytes(6).toString("hex")}`;
-    const child = spawn(process.execPath, [this.agentEntry], {
+    const backend = agentBackend(options.injection.modelId);
+    if (backend && !this.adapterEntry) {
+      throw new Error(`No adapter configured for the ${backend} agent`);
+    }
+    const child = spawn(process.execPath, [backend ? this.adapterEntry! : this.agentEntry], {
       cwd: options.workdir,
       env: {
         ...options.injection.env,
@@ -80,13 +93,14 @@ export class ContainerRuntime {
         AGENT_MODEL_DISPLAY: options.injection.displayName,
         AGENT_WORKDIR: options.workdir,
         AGENT_FAST: process.env.AGENT_FAST ?? "0",
+        AGENT_BACKEND: backend ?? "",
         PATH: process.env.PATH ?? "",
       },
       stdio: ["pipe", "pipe", "pipe"],
     });
     this.slots.set(options.taskId, { containerId, child });
     try {
-      await this.waitUntilReady(child, options.onEvent, options.onExit);
+      await this.waitUntilReady(child, options.onEvent, options.onExit, backend ? 20_000 : 8_000);
     } catch (error) {
       child.kill("SIGKILL");
       this.slots.delete(options.taskId);
@@ -132,6 +146,7 @@ export class ContainerRuntime {
     child: ChildProcess,
     onEvent: (event: AgentEvent) => void,
     onExit: (code: number | null, signal: NodeJS.Signals | null) => void,
+    readyMs: number,
   ): Promise<void> {
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -140,7 +155,7 @@ export class ContainerRuntime {
         if (settled) return;
         settled = true;
         reject(new Error("timed out waiting for the agent ACP ready line"));
-      }, 8000);
+      }, readyMs);
 
       const finish = (error?: Error) => {
         if (settled) return;

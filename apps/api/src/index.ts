@@ -9,12 +9,13 @@ import { buildApp } from "./server.js";
 import { MemoryStore } from "./store.js";
 
 const agentStubPath = fileURLToPath(new URL("./agent-stub.mjs", import.meta.url));
+const agentAdapterPath = fileURLToPath(new URL("./agent-adapter.mjs", import.meta.url));
 
 const config = loadConfig();
 const clock = systemClock();
 const store = new MemoryStore();
 const models = new ModelProviderLayer();
-const runtime = new ContainerRuntime(agentStubPath);
+const runtime = new ContainerRuntime(agentStubPath, agentAdapterPath);
 const orchestrator = new Orchestrator(store, models, runtime, clock, config);
 const reaper = new IdleReaper(orchestrator, clock);
 const app = buildApp(orchestrator, { logger: true });

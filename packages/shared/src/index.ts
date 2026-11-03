@@ -68,6 +68,20 @@ export const MODELS: ModelInfo[] = [
     contextWindow: 32768,
     provider: "model-provider-layer",
   },
+  {
+    id: "grok-4.7",
+    label: "Grok 4.7 (256K)",
+    displayName: "Grok 4.7 (256K)",
+    contextWindow: 256000,
+    provider: "xai",
+  },
+  {
+    id: "qmodel_38max",
+    label: "Qwen3.8-Max (200K)",
+    displayName: "Qwen3.8-Max (200K)",
+    contextWindow: 200000,
+    provider: "qoder-cn",
+  },
 ];
 
 export function getSkill(id: string): SkillInfo | undefined {
