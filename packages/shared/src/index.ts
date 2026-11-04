@@ -44,6 +44,12 @@ export const SKILLS: SkillInfo[] = [
     label: "verify-signature-check",
     summary: "Review a signature-mismatch report and record the verification outcome.",
   },
+  {
+    id: "ota-scene-reconstruct",
+    label: "ota-scene-reconstruct",
+    summary:
+      "Bounded OTA scene reconstruction from incomplete logs; A–E output; confidence short-board.",
+  },
 ];
 
 export const MODELS: ModelInfo[] = [
