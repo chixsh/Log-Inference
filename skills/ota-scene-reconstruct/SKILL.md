@@ -1,0 +1,212 @@
+# Skill: ota-scene-reconstruct
+
+| Field | Value |
+|-------|--------|
+| id | `ota-scene-reconstruct` |
+| Status | Runnable procedure for humans and a future agent. V1's stub agent records the id and does not execute this file. |
+| Rule source | `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (working copy of **DRAFT v1.1**) |
+| Customer SoT | `ota-docs/arch` (`/workspace/ota-docs/arch/OTA-SCENE-RECONSTRUCT-SPEC-v1.md`). If SoT and this copy differ, SoT wins; re-sync before treating this skill as current. |
+| On conflict inside the spec | **§7.1 overrides** earlier sections. |
+
+Index of rule ids: `skills/ota-scene-reconstruct/RULES-INDEX.md`. Shape of a finished report: `skills/ota-scene-reconstruct/GOLDEN.md`.
+
+## When to use
+
+Use this skill when the task is **bounded scene reconstruction** of one OTA episode from incomplete logs: what the vehicle-side slice, module states, and campaign context were, plus confidence and the forks that the residue cannot rule out.
+
+Use it for a new fragment, a retell of pv-093 / A19-G / the blind four-module sample, or a follow-up on the same container that adds imports. The goal is a reconstruction that stays inside the evidence, not a root-cause novel and not a protocol change.
+
+Do not use it to:
+
+- Redesign the product state machine, or invent a module-to-module contract the logs do not show.
+- Change cloud uplink/downlink format, IDC protocol shape, or any path that bypasses OtaClient.
+- Treat a customer sentence that matches the residue on the surface as a hard fact.
+- Substitute for `verify-log-triage` / `verify-ota-flow` when the ask is a pass/fail verification result rather than an A–E reconstruction.
+
+Standing constraint from the spec: external connectivity goes through OtaClient; do not invent business contracts between modules.
+
+## Required inputs
+
+| Input | Required? | Where it comes from in V1 |
+|-------|-----------|---------------------------|
+| BUG text (customer symptom, ticket, time window, task id) | **Optional.** Absent or explicitly "无问题描述" / "no problem description" → **blind mode** (R-GAP-18). | Task `description`. The create API still requires a non-empty string; if there is no bug text, write that fact in `description`. Do not invent a symptom. Description is a hypothesis entrance only (§5.5). It never enters **A 硬事实** until a log state name has been aligned to it (R-GAP-15). |
+| Logs | **Required** as files, not as pasted blobs. | Workdir imports. The execute prompt carries one line per file: `IMPORT path=<absolute> bytes=<n> sha256=<hex>`. Read those paths. Do not follow a symlink or `..` outside the task workdir. Large logs stay out of `description` and `prompt` (both capped at 10000 characters). |
+| Rule source | Required reading | The spec path above. This file is the procedure; it does not replace the spec. |
+
+Lossy extracts (`strings`, truncated `timeline`, length-byte prefixes, dropped numeric or CJK arguments) are **not** logs you may quote as hard facts (R-GAP-17). Stop and repair the parse (lossless text or raw Viewer text) before section A. `docs/domain/ota-scene-reconstruct/samples/blind1/dltparse.py` is a lab note that a lossless verbose decode was required for that sample. This skill does not ship or run a DLT engine, and binary DLT does not belong in git.
+
+Do not add observations that are not in the IMPORT paths or in the bug text. Missing modules become **C 缺口**, not guessed log lines.
+
+## Hard inequalities (apply on every run)
+
+These are easy to violate and are acceptance items (V3, V5, V7):
+
+1. **busy ≠ unreachable.** A `busy` / `reject` body means the callee was reached and refused (R-GAP-03, D-BUSY). Do not write 不通 / 不可达 / "service down".
+2. **Accept ≠ flashed.** `install` Accept is interface acceptance. Flashing has started only when Accept **and** a bus/UDS programming request (or target-ECU programming-session evidence) is present (H-INSTALL, R-GAP-02). Accept alone forbids "ECU already on the new version".
+3. **cancel success ≠ IDLE.** A successful cancel return is not "cancelled" and not IDLE. H-CANCEL also requires whether UCM/FA **later converged** to IDLE or another terminal state (D-ACCEPT-STALL). Same shape as Accept ≠ flashed.
+4. **Blind mode max MED.** No problem description → judge anomalies against in-sample norms, emit the campaign/task table first, and keep the **whole-case conclusion ≤ MED** (R-GAP-18). Direct log lines still belong in A. Do not promote a locally closed hop into a HIGH lead conclusion about which anomaly is "the" scene.
+5. **Contradictory success line.** Same function logs failure and then "success" (D-LOG-CONTRADICT). Do not take the success line as the only basis, and do not raise that claim to HIGH (V7).
+
+## Mandatory procedure
+
+Mirror of spec §6 with the §7.1 pressure-test patches. Do the steps in order. Do not skip 0, the task table, or 4b when their conditions hold.
+
+0. **Lossy extract → fix the parse first** (R-GAP-17). No hard fact from a lossy extract alone.
+1. **Observation quality, before any story.** Format, timezone basis, concatenation, truncation, coverage window, module list (APID / pid). Write the quality notes into the preamble of **C 缺口** and apply confidence downgrades now:
+   - Truncation, or two segments not merged in time → whole-case **C** down one grade (§5.3).
+   - Storage timestamps that batch-flush → durations and fine order must use **uptime**; any conclusion that relies on storage time alone has **C** down one grade (§7.1 step 1b).
+   - A module that is not in the package → **E** for claims about that module is at most MED (§5.3).
+1-table. **Task / campaign table first** (§7.1 step 1). Columns at least: taskId or "not visible", window, outcome, which modules saw it. No cross-campaign arithmetic. Historical reboots stay background (R-GAP-12).
+1b. Prefer **uptime** for durations and fine order. State when storage time is only a minute-level index.
+1c. Classify restarts **separately**: whole ECU (uptime reset), grouped multi-process (uptime continuous, several pids change together), single-process exit. Do not mix these into one "reboot".
+2. **Align task id and time window.** A lead-in before the customer window is allowed when it is how you find a D-PAIR whose effect shows up inside the window. Say that the lead-in is outside the reported window.
+3. **Lay the prior trajectory** and mark the hops you expected. Flow A: Cloud config → OtaClient (shallow forward) → FA. Flow B: FA inventory → OtaClient→Cloud → upgrade info → OtaClient manifest → Master → CSM preconditions (DriverApproval) → mute / session → install → progress → terminal. Also mark v1.1 hops when the residue touches them: H-SWITCH, H-CANCEL, H-WAIT60, H-SWXFER, H-APPROVAL. Extension is by cloud-delivered config, not by changing the protocol.
+4. **Pull the deviation set** against that trajectory. Use only ids from the lists below (v1 and v1.1). A deviation locates and classifies; it is not itself a root-cause label.
+4b. If this package contains **≥1 success** of the same flow, do a **line-by-line breakpoint diff** against the failure. That diff is the strongest **C** source (§7.1).
+5. **For each candidate assertion:**
+   - Look up MSO for its hop (§2.3, plus §7.1 hop rows). Public fields G1–G5 first for any cross-module claim: task/campaign id, wall-clock window plus timezone basis, process liveness and boot/uptime, current hop name, call→return pair or an explicit timeout.
+   - MSO complete → **A 硬事实**, with timestamp or index. Quote protocol fields whose meaning is unknown; do not invent the meaning (R-GAP-11).
+   - Any MSO member missing → the claim does not enter A. Apply the matching **R-GAP-***. Score **E / X / C / K** and set the grade to the minimum (§5). Every inference must point at ≥1 hard-fact time. It cannot launch from "what usually happens".
+   - P0 logs are the modules of **the hops this assertion uses**, not "always FA" (§7.1 on §2.4). A task-switch case has P0 = OTAM + Master.
+6. **Emit A–E** using the contract below. If two scenes both fit, keep both (R-GAP-10). Do not leave a single story marked HIGH while a competitor is still alive.
+7. **Next package**, ordered by the hops this case still cannot close (§2.4 priorities, retargeted by step 5). State which forbidden conclusion each missing log would unlock.
+
+## Confidence
+
+Only these words, on every inference and on E:
+
+| Grade | Meaning | Where it may be written |
+|-------|---------|-------------------------|
+| **HIGH** | Observation is closed and the main competing hypothesis is excluded | May lead the conclusion |
+| **MED** | Partly closed; ≥1 reasonable competitor remains | Inference section; name the competitor |
+| **LOW** | Weak clue, or a strong dependence on a missing module | Hypothesis / repro suggestion only |
+| **N/A** | A rule forbids the assertion | Gap section, unscored |
+
+Score each inference on four axes, then take the **short-board**. Do not average.
+
+| Axis | HIGH | MED | LOW |
+|------|------|-----|-----|
+| **E** evidence closure | MSO(I) fully met | Missing one non-critical member, or downstream-only | Missing a critical member |
+| **X** exclusion | Main competitor contradicted by observation | Competitor remains, but evidence leans | Hypotheses equivalent |
+| **C** contrast trajectory | Same package or version has a success contrast; the deviation is quantifiable | Doc/contract contrast only; no in-package contrast | No contrast |
+| **K** cross-module consistency | ≥2 **independent** sources agree. A relay of the same state (Master→OTAM/CSM echo) is **one** source (R-GAP-16) | One module, strong evidence | Narrative stitching |
+
+**Final grade = min(E, X, C, K).** Any axis N/A → the inference is N/A.
+
+Explicit adjustments (§5.3), applied to one axis, not as a free bump of the final grade:
+
+| Condition | Adjustment |
+|-----------|------------|
+| In-file success contrast (for example a normal `SetUDSData`) | C may be HIGH |
+| Another process on the same window still completes diag | X for "bus entirely dead" may be HIGH (excluded). E/X for "this process is at fault" up one grade, cap HIGH |
+| Single anomaly, no paired count | X at most MED |
+| Truncated log, or two segments not merged in time | Whole-case C down one grade |
+| Claim depends on a module that is not in the package | E for that claim at most MED |
+| Protocol field undefined | Related semantic K = N/A |
+| Command attributed only by time, no task/session binding | Whole claim at most MED (R-GAP-13) |
+| "No timeout fired inside the window" | At most MED, and it does **not** mean "there is no timeout" (R-GAP-14) |
+| Blind mode | Whole-case conclusion at most MED (R-GAP-18) |
+
+Ceiling for the case (§5.4), one sentence per band, reported in **E 天花板**:
+
+- In-module: the best short-board among that module's key inferences.
+- Cross-module path: min along the hops on the path.
+- Whole vehicle: min with H-VEH and target-ECU availability; if those are missing, vehicle ceiling ≤ LOW.
+
+Do not publish a percentage as the precision. A household feel such as "about 85–90%" may sit beside a grade only if the grade is also written. A complete story is not HIGH. Agreement with the customer's wording is not an upgrade.
+
+## Gates (R-GAP) and deviations (D-*)
+
+Full wording is in the spec. §7.1 rows are in force. Apply every gate whose condition holds. Do not invent a new id in the report (a missing id is a spec gap, recorded under C, not a private rule).
+
+### R-GAP-01 … R-GAP-12 (§3)
+
+| ID | Allowed | Forbidden | Cap |
+|----|---------|-----------|-----|
+| R-GAP-01 | FA was called and what it returned; "upstream did initiate" | OTAM policy, retry budget, why install continued | MED |
+| R-GAP-02 | "Interface accepted"; "flashing did not actually start" | "ECU is already on the new version" | HIGH for not-started; LOW for version |
+| R-GAP-03 | Reachable but refused | Unreachable / 不通 | HIGH |
+| R-GAP-04 | Caller got no result inside the deadline | Peer is dead, or peer is busy, as the sole reading | MED |
+| R-GAP-05 | Transport works for some processes; leans to this process | Whole-vehicle diag bus is dead | HIGH for excluding total bus death |
+| R-GAP-06 | That callback path did not finish and the UDS client stalled | Naming the mechanism (deadlock vs spin vs lock class) | HIGH for stall; MED for mechanism |
+| R-GAP-07 | In-process hypothesis via R-GAP-05/06 | "Channel layer is proven faulty" | MED |
+| R-GAP-08 | List "preconditions may matter" as a gap | "Caused by speed/power" as a hard fact | N/A as fact |
+| R-GAP-09 | Downstream FA/CSM shows there was campaign activity | Rewriting Master contract or internal state-machine detail | LOW–MED |
+| R-GAP-10 | Must emit the alternate set | One story at HIGH | Each fork ≤ MED unless a new observation excludes it |
+| R-GAP-11 | Quote the field | Invent the field's meaning | N/A for the invented meaning |
+| R-GAP-12 | Historical reboot as background | "An in-window reset caused this stall" | N/A for that cause |
+
+### R-GAP-13 … R-GAP-18 (§7.1)
+
+| ID | Rule |
+|----|------|
+| R-GAP-13 | No task/session binding; time-only attribution → **max MED** |
+| R-GAP-14 | "Timeout did not fire in the observation window" ≠ "the system has no timeout" → **max MED** |
+| R-GAP-15 | Customer or ticket state names enter **A 硬事实** only after they are aligned to log state names |
+| R-GAP-16 | A same-source state broadcast counts as **one** independent source on **K** |
+| R-GAP-17 | Lossy extract is not, by itself, a hard fact |
+| R-GAP-18 | **Blind mode:** in-sample norm, task table first, **whole-case conclusion max MED** |
+
+### D-* (§4.1 and §7.1)
+
+| ID | Normal expectation violated |
+|----|-----------------------------|
+| D-PAIR | `callback in` / request left without out / return |
+| D-SILENCE | After the hop, the bus Request that should appear is absent (Accept then silence) |
+| D-BUSY | Mute/diag returned busy instead of handling or a definite failure code |
+| D-PROG0 | After install, progress stays 0 while heartbeats continue |
+| D-SKIP | Mute failure should have stopped or taken an explicit degrade path; install still happened |
+| D-INV51 | Inventory stuck on code 51 while a new task is opened |
+| D-CLOCK | Clocks disagree, concatenation is out of order, or two segments were not merged |
+| D-REBOOT | Uptime reset inside the window |
+| D-PRECOND | CSM conditions contradict vehicle state, or the signals are missing |
+| D-CLOUD | Next hop exists with no cloud evidence |
+| D-ACCEPT-STALL | Command accepted; state does not converge (cancel success without IDLE is this id) |
+| D-POLL-NOTIMEOUT | Polling wait has no timeout inside the observation window |
+| D-STALE-CMD | A command from the old task lands on the new task's session |
+| D-LOG-CONTRADICT | Same function prints failure, then "success"; do not trust the success line alone |
+| D-WAIT-BURST | Events pile up during a wait, then dequeue together and change the path |
+
+Hop ids to resolve MSO against: H-CLOUD, H-CFG→FA, H-INV, H-MANIFEST, H-PRECOND, H-MUTE, H-SESS, H-INSTALL, H-PROG, H-END, H-BUS-ALIVE, H-VEH (§2.3); H-SWITCH, H-CANCEL, H-WAIT60, H-SWXFER, H-APPROVAL (§7.1). Section letters in `RULES-INDEX.md`.
+
+## Hard output contract
+
+The report is incomplete if any of A–E is missing. Extra preamble is allowed and, when step 1-table applies, required **before** A. Write the five headings exactly:
+
+```markdown
+## A 硬事实
+
+Observations the logs support directly. Each item has a timestamp and/or index and the source module. No inference verbs (因此 / 根因 / caused by) in this section.
+
+## B 推断
+
+One row per inference: claim, rule id (R-GAP-* and/or D-*/H-*), evidence pointer into A, E, X, C, K, **grade = min**. Name the surviving competitor whenever the grade is MED or LOW.
+
+## C 缺口
+
+Each gap: what minimum observation is missing, and which conclusions that absence forbids. Include the observation-quality downgrades from step 1. N/A claims live here.
+
+## D 备选场景
+
+At least one scene compatible with the residue when R-GAP-10 applies, each with a grade ≤ MED unless a later observation excludes it. If nothing remains unexcluded, say so and point at the excluding hard fact. Do not drop D.
+
+## E 天花板
+
+Three rows: 模块内 / 跨模块 / 整车, each a single grade from §5.4. Blind mode: the case sentence in front of these rows is ≤ MED.
+```
+
+Then the step-7 next-package list. Do not add a sixth contract section that smuggles a HIGH conclusion the short-board forbids.
+
+### Self-check before you finish (spec §7 and §7.1)
+
+- V1: A–E all present and the procedure above was actually run.
+- V2: every B row has a rule id and E/X/C/K with the min written out.
+- V3 direction, if this is a pv-093-shaped mute→progress-0 residue: mute is busy (reachable), flashing did not start, the pinning deviation can sit before the customer window (D-PAIR).
+- V4: with no OTAM log, no HIGH claim about OTAM policy.
+- V5 direction, if this is an A19-G-shaped task switch: stuck in vehicle-package transfer; cancel success ≠ IDLE.
+- V6: blind (无问题描述 / 无标题) → case conclusion ≤ MED and the task table is in the report.
+- V7: a fail-then-success pair is not graded HIGH off the success line.
+
+## What this skill does not do
+
+It does not change Orchestrator APIs, the OpenAPI evidence schema, Docker, or the agent stub. Selecting it in V1 is `create task → skill=ota-scene-reconstruct`. Execution of this body waits on a real model that loads this file. Sync from `ota-docs/arch` is manual.

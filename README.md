@@ -11,6 +11,7 @@ V1 runs the container as a child process. The agent is a stub that speaks a line
 - `packages/shared` — skill/model catalog and Zod schemas aligned with `docs/openapi.yaml`
 - `docs/` — PRD, architecture, web prototype notes, OpenAPI, screenshots
 - `docs/domain/ota-scene-reconstruct/` — DRAFT scene-reconstruct working copy (spec SoT remains ota-docs/arch)
+- `skills/ota-scene-reconstruct/` — skill body for catalog id `ota-scene-reconstruct` (select it at task create; the V1 stub does not execute the body)
 - `decisions.tsv` — decisions made while building V1
 - `scripts/e2e-smoke.sh` — curl smoke test against a running API
 
