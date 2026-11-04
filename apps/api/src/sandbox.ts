@@ -2,18 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { HttpError } from "./http-error.js";
 
-const SAFE_FILENAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const SAFE_FILENAME = /^(?!\.)(?!.*\.\.)[\p{L}\p{N}][\p{L}\p{N} ._()[\]-]{0,179}$/u;
 
 export function assertSafeFilename(filename: string): string {
-  if (
-    !SAFE_FILENAME.test(filename) ||
-    filename.includes("..") ||
-    filename === "manifest.json" ||
-    filename.startsWith(".")
-  ) {
+  if (!SAFE_FILENAME.test(filename) || filename === "manifest.json") {
     throw new HttpError(400, "bad_request", "Import filename must be a single safe path segment");
   }
   return filename;
+}
+
+export function importFilename(raw: string): string {
+  const base = raw.trim().split(/[/\\]/).filter((part) => part.length > 0).pop() ?? "";
+  return assertSafeFilename(base);
 }
 
 /**

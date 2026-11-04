@@ -1,0 +1,37 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Warning: Please run the Java VM which executes TLC with a throughput optimized garbage collector by passing the "-XX:+UseParallelGC" property.
+(Use the -nowarning option to disable this warning.)
+Running breadth-first search Model-Checking with fp 0 and seed -2311777030871369584 with 1 worker on 8 cores with 4032MB heap and 64MB offheap memory [pid: 11972] (Windows 11 10.0 amd64, Oracle Corporation 17.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file D:\AI ����\OTA SDK\OTA Documents Base\Log-Inference\tla\TaskLife.tla
+Parsing file C:\Users\Administrator\AppData\Local\Temp\statechart-r9kHCi\tmp-verdict-1\Integers.tla
+Parsing file C:\Users\Administrator\AppData\Local\Temp\statechart-r9kHCi\tmp-verdict-1\Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module Integers
+Semantic processing of module TaskLife
+Starting... (2026-11-03 09:16:28)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-11-03 09:16:28.
+Error: Invariant FailedReleasesContainer is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ injections = 0
+/\ task = "absent"
+/\ container = "down"
+/\ reaped_while_working = FALSE
+/\ busy = FALSE
+/\ idle = 0
+/\ failure_shown = FALSE
+
+State 2: <FirstInstructionFails line 71, col 5 to line 78, col 37 of module TaskLife>
+/\ injections = 1
+/\ task = "failed"
+/\ container = "up"
+/\ reaped_while_working = FALSE
+/\ busy = FALSE
+/\ idle = 0
+/\ failure_shown = FALSE
+
+5 states generated, 5 distinct states found, 3 states left on queue.
+The depth of the complete state graph search is 2.
+Finished in 00s at (2026-11-03 09:16:28)
+

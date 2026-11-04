@@ -3,6 +3,7 @@
 import { Pause, Play, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import type { LogEvent } from "@vtask/shared";
+import { prepareLogLines } from "@/lib/live-display";
 import { cn } from "@/lib/utils";
 
 const FILTERS = [
@@ -37,7 +38,7 @@ export function LogConsole({
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const visible = useMemo(
-    () => lines.filter((line) => line.seq > clearedThrough && matches(line.line, filter)),
+    () => prepareLogLines(lines).filter((line) => line.seq > clearedThrough && matches(line.line, filter)),
     [lines, clearedThrough, filter],
   );
   const toolCard = useMemo(() => latestOpenTool(visible), [visible]);

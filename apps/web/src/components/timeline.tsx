@@ -1,9 +1,11 @@
 import { Check, Circle } from "lucide-react";
 import type { Stage } from "@vtask/shared";
+import { lightStages } from "@/lib/live-display";
 import { cn } from "@/lib/utils";
 import { formatSeconds } from "@/lib/format";
 
-export function Timeline({ stages }: { stages: Stage[] }) {
+export function Timeline({ stages, active = false }: { stages: Stage[]; active?: boolean }) {
+  const shown = lightStages(stages, active);
   return (
     <section className="flex min-h-0 flex-col rounded-xl border border-line bg-card">
       <header className="flex items-center gap-2 border-b border-line px-3 py-2.5 text-[11px] font-semibold tracking-[0.14em] text-muted">
@@ -11,7 +13,7 @@ export function Timeline({ stages }: { stages: Stage[] }) {
         TASK TIMELINE
       </header>
       <ol className="min-h-0 flex-1 space-y-1 overflow-auto px-2 py-2">
-        {stages.map((stage, index) => (
+        {shown.map((stage, index) => (
           <li key={stage.id} className="rounded-lg px-2 py-1.5">
             <div className="flex items-start gap-2">
               <StageMark status={stage.status} index={index + 1} />

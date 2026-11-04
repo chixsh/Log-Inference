@@ -193,7 +193,7 @@ export default function LiveTaskPage() {
       ) : null}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 xl:grid-cols-[250px_minmax(0,1fr)_300px]">
-        <Timeline stages={task?.stages ?? []} />
+        <Timeline stages={task?.stages ?? []} active={Boolean(task?.busy) || lines.length > 0} />
         <LogConsole
           lines={lines}
           paused={paused}
@@ -280,13 +280,13 @@ export default function LiveTaskPage() {
             Attach log file
             <input
               type="file"
-              accept=".log,.txt,.md,text/plain,text/markdown"
+              accept=".log,.txt,.md,.dlt,text/plain,text/markdown,application/octet-stream"
               className="mt-1 block w-full text-xs text-faint file:mr-3 file:rounded-md file:border-0 file:bg-[#12315c] file:px-3 file:py-1.5 file:text-xs file:text-white"
               onChange={(event) => {
                 const next = event.target.files?.[0] ?? null;
-                if (next && !/\.(log|txt|md)$/i.test(next.name)) {
+                if (next && !/\.(log|txt|md|dlt)$/i.test(next.name)) {
                   setFollowFile(null);
-                  setActionError("Log file must be .log, .txt, or .md");
+                  setActionError("Log file must be .log, .txt, .md, or .dlt");
                   return;
                 }
                 if (next && next.size > 32 * 1024 * 1024) {

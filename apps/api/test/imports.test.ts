@@ -4,8 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { streamImportSummary } from "../src/import-stream.mjs";
-import { assertImportType, composePrompt, spoolUpload } from "../src/imports.js";
-import { assertSafeFilename, realpathInside } from "../src/sandbox.js";
+import { assertImportType, composePrompt, isBinaryImport, spoolUpload } from "../src/imports.js";
+import { assertSafeFilename, importFilename, realpathInside } from "../src/sandbox.js";
 import { makeStack, waitFor, SAMPLE_TASK, type TestStack } from "./helpers.js";
 
 const HEAD = "FIRST_LINE_SENTINEL";
@@ -46,6 +46,8 @@ describe("import sandbox and streaming", () => {
     expect(() => assertSafeFilename("../passwd")).toThrow(/safe path segment/);
     expect(() => assertSafeFilename("..")).toThrow(/safe path segment/);
     expect(() => assertSafeFilename("nested/file.log")).toThrow(/safe path segment/);
+    expect(assertSafeFilename("切换任务.dlt")).toBe("切换任务.dlt");
+    expect(importFilename(String.raw`C:\Users\Administrator\Downloads\切换任务.dlt`)).toBe("切换任务.dlt");
     expect(() => realpathInside(workdir, path.join(workdir, "..", "outside.log"))).toThrow(/outside the task workdir/);
 
     const outside = path.join(os.tmpdir(), `vtask-outside-${Date.now()}.log`);
@@ -84,11 +86,16 @@ describe("import sandbox and streaming", () => {
   });
 
   it("rejects a disallowed type and binary content before the task workdir is involved", async () => {
-    expect(() => assertImportType("notes.exe", "application/octet-stream")).toThrow(/\.log, \.txt, or \.md/);
+    expect(() => assertImportType("notes.exe", "application/octet-stream")).toThrow(/\.log, \.txt, \.md, or \.dlt/);
     expect(() => assertImportType("bug.log", "application/zip")).toThrow(/content type/);
     expect(() => assertImportType("bug.log", "text/plain")).not.toThrow();
+    expect(() => assertImportType("trace.dlt", "application/octet-stream")).not.toThrow();
     const binary = Readable.from([Buffer.from("log\0bytes")]);
     await expect(spoolUpload(binary, 1024)).rejects.toMatchObject({ statusCode: 400 });
+    const dlt = await spoolUpload(Readable.from([Buffer.from("DLT\0\x01")]), 1024, { binary: true });
+    expect(isBinaryImport("trace.dlt")).toBe(true);
+    expect(dlt.size).toBe(5);
+    fs.rmSync(dlt.tempPath, { force: true });
   });
 
   it("puts only path metadata into the ACP prompt text", () => {

@@ -4,9 +4,9 @@ import { MAX_IMPORT_BYTES, MODELS, SKILLS, type TaskStatus } from "@vtask/shared
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 import { HttpError } from "./http-error.js";
-import { assertImportType, discardStaged, spoolUpload, type StagedImport } from "./imports.js";
+import { assertImportType, discardStaged, isBinaryImport, spoolUpload, type StagedImport } from "./imports.js";
 import type { Orchestrator } from "./orchestrator.js";
-import { assertSafeFilename } from "./sandbox.js";
+import { importFilename } from "./sandbox.js";
 
 const STATUSES = new Set<TaskStatus>(["created", "running", "completed", "failed", "stopped"]);
 
@@ -18,7 +18,7 @@ export function buildApp(orchestrator: Orchestrator, options?: { logger?: boolea
   });
 
   void app.register(multipart, {
-    preservePath: true,
+    preservePath: false,
     limits: {
       fileSize: MAX_IMPORT_BYTES,
       files: 1,
@@ -269,13 +269,13 @@ async function readUpload(request: FastifyRequest): Promise<{ fields: Record<str
         }
         let filename = "";
         try {
-          filename = assertSafeFilename(part.filename || "");
+          filename = importFilename(part.filename || "");
           assertImportType(filename, part.mimetype);
         } catch (error) {
           part.file.resume();
           throw error;
         }
-        const spooled = await spoolUpload(part.file);
+        const spooled = await spoolUpload(part.file, MAX_IMPORT_BYTES, { binary: isBinaryImport(filename) });
         staged = { filename, tempPath: spooled.tempPath, size: spooled.size, sha256: spooled.sha256 };
       } else {
         fields[part.fieldname] = String(part.value ?? "");

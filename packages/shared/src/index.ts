@@ -125,7 +125,7 @@ export type TaskCreatedResponse = z.infer<typeof TaskCreatedResponseSchema>;
 export const ExecuteRequestSchema = z.object({
   prompt: z.string().min(1).max(MAX_PROMPT_CHARS),
   stream: z.boolean().optional(),
-  import_filename: z.string().min(1).max(128).optional(),
+  import_filename: z.string().min(1).max(180).optional(),
 });
 export type ExecuteRequest = z.infer<typeof ExecuteRequestSchema>;
 

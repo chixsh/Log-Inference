@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
+import { fileURLToPath } from "node:url";
 
 // The orchestrator speaks one JSON object per line. Grok and Qoder speak ACP JSON-RPC.
 // This process is the line-protocol peer and the ACP client.
@@ -13,8 +14,10 @@ const skill = process.env.AGENT_SKILL;
 const modelId = process.env.AGENT_MODEL_ID;
 const workdir = process.env.AGENT_WORKDIR;
 const backend = process.env.AGENT_BACKEND;
+const isMain = process.argv[1]
+  && path.resolve(process.argv[1]).toLowerCase() === path.resolve(fileURLToPath(import.meta.url)).toLowerCase();
 
-if (!taskId || !containerId || !skill || !modelId || !workdir || !backend) {
+if (isMain && (!taskId || !containerId || !skill || !modelId || !workdir || !backend)) {
   process.stderr.write("agent adapter missing required environment\n");
   process.exit(2);
 }
@@ -24,6 +27,31 @@ function bin(envName, fallback) {
   if (fromEnv) return fromEnv;
   if (fs.existsSync(fallback)) return fallback;
   return path.basename(fallback, ".exe");
+}
+
+const templatePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../docs/Prompt-Templates.md");
+
+function templateBody() {
+  const raw = fs.readFileSync(templatePath, "utf8");
+  const fenced = raw.match(/```\r?\n([\s\S]*?)```/);
+  if (!fenced) throw new Error("Prompt template has no fenced body");
+  return fenced[1].replace(/\s+$/, "");
+}
+
+export function buildAcpPrompt({ backend, skillName, text }) {
+  const imports = [];
+  const description = [];
+  for (const line of String(text ?? "").split(/\r?\n/)) {
+    const found = line.match(/^IMPORT path=(.*?) bytes=/);
+    if (found) imports.push(found[1]);
+    else description.push(line);
+  }
+  const mainSkill = backend === "qoder" ? "/pstack:poteto-mode" : "/poteto-mode";
+  return templateBody()
+    .replaceAll("[ 主技能 ]", mainSkill)
+    .replaceAll("/[技能]", `/${skillName}`)
+    .replaceAll("[ 日志文件路径 ]", imports.join("\n"))
+    .replaceAll("[ PR 问题描述 ]", description.join("\n").trim());
 }
 
 function launch() {
@@ -58,12 +86,48 @@ function textOf(content) {
   return "";
 }
 
+const TOOL_NAME = /^(?:grep|read|list|write|execute|edit|run)/i;
+
+export function visibleToolLabel(update) {
+  const title = typeof update?.title === "string" ? update.title.trim() : "";
+  if (!title || /^call[-_]/i.test(title) || TOOL_NAME.test(title)) return "";
+  return title;
+}
+
+export function createTextBuffer(onLine) {
+  let buf = "";
+  let timer = null;
+  const flush = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (!buf) return;
+    const line = buf;
+    buf = "";
+    onLine(line);
+  };
+  return {
+    push(text) {
+      buf += text;
+      if (buf.includes("\n") || buf.length >= 80 || /[。！？!?]$/.test(buf)) {
+        flush();
+        return;
+      }
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(flush, 120);
+    },
+    flush,
+  };
+}
+
 function allowOption(options) {
   if (!Array.isArray(options) || options.length === 0) return undefined;
   const allow = options.find((option) => typeof option.kind === "string" && option.kind.startsWith("allow"));
   return (allow ?? options[0]).optionId;
 }
 
+if (isMain) {
 const spec = launch();
 const child = spawn(spec.command, spec.args, {
   cwd: workdir,
@@ -79,6 +143,17 @@ const pending = new Map();
 /** @type {string[]} */
 const queued = [];
 let turn = null;
+let executionMarked = false;
+const textBuffer = createTextBuffer((message) => {
+  emit({
+    type: "log",
+    level: "INFO",
+    message,
+    ts: new Date().toISOString(),
+    step,
+    container_id: containerId,
+  });
+});
 
 function fail(message) {
   if (stopping) return;
@@ -116,6 +191,28 @@ function reply(id, result) {
   child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, result })}\n`);
 }
 
+function emitStage(id, status, substep) {
+  emit({
+    type: "stage",
+    stage: substep ? { id, status, substep } : { id, status },
+    step,
+    container_id: containerId,
+  });
+}
+
+function openTimeline() {
+  for (const id of ["init", "context", "planning"]) emitStage(id, "done");
+  emitStage("execution", "running");
+}
+
+function closeTimeline(ok) {
+  emitStage("execution", ok ? "done" : "failed", { id: "4.2", status: ok ? "done" : "failed" });
+  emitStage("execution", ok ? "done" : "failed", { id: "4.4", status: ok ? "done" : "failed" });
+  if (ok) {
+    for (const id of ["verification", "finalization", "completion"]) emitStage(id, "done");
+  }
+}
+
 function onAgentMessage(message) {
   if (message.id !== undefined && pending.has(message.id) && message.method === undefined) {
     const waiter = pending.get(message.id);
@@ -145,22 +242,20 @@ function onAgentMessage(message) {
     const text = textOf(update.content);
     if (!text) return;
     if (turn) turn.summary += text;
-    emit({
-      type: "log",
-      level: "INFO",
-      message: text,
-      ts: new Date().toISOString(),
-      step,
-      container_id: containerId,
-    });
     return;
   }
-  if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
-    const title = update.title || update.toolCallId || update.sessionUpdate;
+  const toolTitle = visibleToolLabel(update);
+  if ((update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") && toolTitle) {
+    textBuffer.flush();
+    if (!executionMarked) {
+      executionMarked = true;
+      emitStage("execution", "running", { id: "4.1", status: "done" });
+      emitStage("execution", "running", { id: "4.2", status: "running" });
+    }
     emit({
       type: "log",
       level: "INFO",
-      message: `${update.sessionUpdate}: ${title}`,
+      message: `${update.sessionUpdate}: ${toolTitle}`,
       ts: new Date().toISOString(),
       step,
       container_id: containerId,
@@ -174,9 +269,21 @@ async function runPrompt(message) {
   try {
     const result = await send("session/prompt", {
       sessionId,
-      prompt: [{ type: "text", text: `Skill: ${skill}\n\n${message.text ?? ""}` }],
+      prompt: [{ type: "text", text: step === 1 ? buildAcpPrompt({ backend, skillName: skill, text: message.text }) : (message.text ?? "") }],
     });
     const stopReason = result && typeof result.stopReason === "string" ? result.stopReason : "end_turn";
+    const conclusion = (turn?.summary ?? "").trim();
+    if (conclusion) {
+      emit({
+        type: "log",
+        level: "INFO",
+        message: `结论\n${conclusion}`,
+        ts: new Date().toISOString(),
+        step,
+        container_id: containerId,
+      });
+    }
+    closeTimeline(stopReason === "end_turn");
     emit({
       type: "done",
       execution_id: message.id,
@@ -186,6 +293,8 @@ async function runPrompt(message) {
       summary: turn.summary.trim().slice(0, 500) || stopReason,
     });
   } catch (error) {
+    textBuffer.flush();
+    closeTimeline(false);
     emit({
       type: "done",
       execution_id: message.id,
@@ -271,6 +380,7 @@ try {
   });
   sessionId = created.sessionId;
   if (!sessionId) fail("agent did not return a session id");
+  openTimeline();
   emit({
     type: "ready",
     container_id: containerId,
@@ -285,4 +395,5 @@ try {
   void drain();
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));
+}
 }

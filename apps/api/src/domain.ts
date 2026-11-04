@@ -119,7 +119,7 @@ export function formatLogLine(isoTime: string, level: string, message: string): 
   const stamp = Number.isNaN(date.getTime())
     ? "00:00:00.000"
     : `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}.${pad(date.getUTCMilliseconds(), 3)}`;
-  const clean = message.replace(/mpl-placeholder-[a-f0-9]+/g, "[redacted]").replace(/\s+/g, " ").trim();
+  const clean = message.replace(/mpl-placeholder-[a-f0-9]+/g, "[redacted]").replace(/[^\S\n]+/g, " ").trim();
   return `${stamp}  ${level.padEnd(10)} ${clean}`;
 }
 

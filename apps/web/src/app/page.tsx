@@ -152,12 +152,12 @@ export default function CreateTaskPage() {
               Attach log file
               <input
                 type="file"
-                accept=".log,.txt,.md,text/plain,text/markdown"
+                accept=".log,.txt,.md,.dlt,text/plain,text/markdown,application/octet-stream"
                 className="mt-1 block w-full text-xs text-faint file:mr-3 file:rounded-md file:border-0 file:bg-[#12315c] file:px-3 file:py-1.5 file:text-xs file:text-white"
                 onChange={(event) => onLogFile(event.target.files?.[0] ?? null)}
               />
               <span className="mt-1 block text-[11px] text-faint">
-                Optional .log, .txt, or .md, up to 32 MB. The orchestrator stores it in the task workdir and the agent receives the path, not the file body.
+                Optional .log, .txt, .md, or .dlt, up to 32 MB. The orchestrator stores it in the task workdir and the agent receives the path, not the file body.
                 {logFile ? ` Selected ${logFile.name} (${logFile.size.toLocaleString()} bytes).` : ""}
               </span>
             </label>
@@ -231,8 +231,8 @@ export default function CreateTaskPage() {
 
 function logFileProblem(file: File): string | null {
   const extension = file.name.includes(".") ? file.name.slice(file.name.lastIndexOf(".")).toLowerCase() : "";
-  if (extension !== ".log" && extension !== ".txt" && extension !== ".md") {
-    return "Log file must be .log, .txt, or .md";
+  if (extension !== ".log" && extension !== ".txt" && extension !== ".md" && extension !== ".dlt") {
+    return "Log file must be .log, .txt, .md, or .dlt";
   }
   if (file.size === 0) return "Log file is empty";
   if (file.size > 32 * 1024 * 1024) return "Log file exceeds 32 MB";

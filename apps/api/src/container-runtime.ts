@@ -85,6 +85,7 @@ export class ContainerRuntime {
     const child = spawn(process.execPath, [backend ? this.adapterEntry! : this.agentEntry], {
       cwd: options.workdir,
       env: {
+        ...process.env,
         ...options.injection.env,
         AGENT_TASK_ID: options.taskId,
         AGENT_CONTAINER_ID: containerId,

@@ -1,0 +1,72 @@
+---
+title: "一条验证任务"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: 开始前
+    lg1: 执行中
+    lg2: 轮次之间
+    lg3: 失败
+    lg4: 已结束
+    lg5: Breaks FailedReleasesContainer or NotReapedWhileWorking or ReportedFailureIsFailed
+    lg6: Path to the FailedReleasesContainer or NotReapedWhileWorking or ReportedFailureIsFailed bug
+  }
+  class lg0 tan
+  class lg1 blue
+  class lg2 teal
+  class lg3 orange
+  class lg4 purple
+  class lg5 breaks
+  class lg6 bugPath
+  s0: 还没有任务
+  s1: 失败
+  s2: 失败但容器仍在运行
+  s3: 代理正在执行
+  s4: 已停止
+  s5: 等待下一条指令
+  s6: 本轮失败但仍显示进行中
+  s7: 代理仍在执行但没有新日志
+  s8: 代理仍在执行且空闲时间已到
+  s9: 执行途中被空闲回收
+  [*] --> s0
+  s0 --> s1: 容器启动失败 or 日志导入被拒绝
+  s0 --> s2: 第一条指令发送失败
+  s0 --> s3: 你开始任务
+  s1 --> s4: 你结束任务
+  s2 --> s1: 容器自己退出
+  s2 --> s3: 你发送下一条指令
+  s2 --> s4: 你结束任务
+  s3 --> s1: 容器自己退出
+  s3 --> s5: 代理完成本轮
+  s3 --> s4: 你结束任务
+  s3 --> s6: 代理报告本轮失败
+  s3 --> s7: 时间过去了但仍然没有新日志
+  s5 --> s1: 容器自己退出
+  s5 --> s3: 你发送下一条指令
+  s5 --> s4: 你结束任务 or 空闲时间到了
+  s6 --> s1: 容器自己退出
+  s6 --> s3: 你发送下一条指令
+  s6 --> s4: 你结束任务 or 空闲时间到了
+  s7 --> s8: 时间过去了但仍然没有新日志
+  s8 --> s9: 空闲时间到了
+  classDef breaks fill:#ffecee,stroke:#e72e3b,stroke-width:2.5px,color:#cd2834
+  class s0 tan
+  class s0 bugPath
+  class s1 orange
+  class s2 orange
+  class s2 breaks
+  class s2 bugPath
+  class s3 blue
+  class s3 bugPath
+  class s4 purple
+  class s5 teal
+  class s6 teal
+  class s6 breaks
+  class s6 bugPath
+  class s7 blue
+  class s7 bugPath
+  class s8 blue
+  class s8 bugPath
+  class s9 purple
+  class s9 breaks
+  class s9 bugPath

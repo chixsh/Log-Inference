@@ -15,7 +15,9 @@ export interface StagedImport {
   sha256: string;
 }
 
-const ALLOWED_EXTENSIONS = new Set([".log", ".txt", ".md"]);
+const TEXT_EXTENSIONS = new Set([".log", ".txt", ".md"]);
+const BINARY_EXTENSIONS = new Set([".dlt"]);
+const ALLOWED_EXTENSIONS = new Set([...TEXT_EXTENSIONS, ...BINARY_EXTENSIONS]);
 const ALLOWED_CONTENT_TYPES = new Set([
   "",
   "text/plain",
@@ -28,8 +30,9 @@ const ALLOWED_CONTENT_TYPES = new Set([
 export function assertImportType(filename: string, mimetype?: string): void {
   const extension = path.extname(filename).toLowerCase();
   if (!ALLOWED_EXTENSIONS.has(extension)) {
-    throw new HttpError(400, "bad_request", "Import type must be .log, .txt, or .md");
+    throw new HttpError(400, "bad_request", "Import type must be .log, .txt, .md, or .dlt");
   }
+  if (BINARY_EXTENSIONS.has(extension)) return;
   const type = (mimetype ?? "").split(";")[0].trim().toLowerCase();
   if (!ALLOWED_CONTENT_TYPES.has(type)) {
     throw new HttpError(400, "bad_request", `Import content type ${type || "unknown"} is not allowed`);
@@ -42,13 +45,19 @@ export function composePrompt(userText: string, imports: ImportFile[]): string {
   return `${userText}\n\n${lines.join("\n")}\n`;
 }
 
+export function isBinaryImport(filename: string): boolean {
+  return BINARY_EXTENSIONS.has(path.extname(filename).toLowerCase());
+}
+
 export async function spoolUpload(
   source: Readable,
   maxBytes = MAX_IMPORT_BYTES,
+  options?: { binary?: boolean },
 ): Promise<StagedImport & { filename?: string }> {
+  const binary = options?.binary === true;
   const tempPath = path.join(os.tmpdir(), `vtask-upload-${randomBytes(8).toString("hex")}`);
   const hash = createHash("sha256");
-  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const decoder = binary ? null : new TextDecoder("utf-8", { fatal: true });
   let size = 0;
   const limiter = new Transform({
     transform(chunk, _encoding, callback) {
@@ -58,15 +67,17 @@ export async function spoolUpload(
         callback(new HttpError(413, "payload_too_large", `Import exceeds ${MAX_IMPORT_BYTES} bytes`));
         return;
       }
-      if (buf.includes(0)) {
+      if (!binary && buf.includes(0)) {
         callback(new HttpError(400, "bad_request", "Import must be text; binary content is rejected"));
         return;
       }
-      try {
-        decoder.decode(buf, { stream: true });
-      } catch {
-        callback(new HttpError(400, "bad_request", "Import must be UTF-8 text"));
-        return;
+      if (decoder) {
+        try {
+          decoder.decode(buf, { stream: true });
+        } catch {
+          callback(new HttpError(400, "bad_request", "Import must be UTF-8 text"));
+          return;
+        }
       }
       hash.update(buf);
       callback(null, buf);
@@ -74,6 +85,10 @@ export async function spoolUpload(
     flush(callback) {
       if (size === 0) {
         callback(new HttpError(400, "bad_request", "Import file is empty"));
+        return;
+      }
+      if (!decoder) {
+        callback();
         return;
       }
       try {
