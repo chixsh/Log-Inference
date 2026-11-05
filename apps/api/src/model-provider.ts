@@ -31,6 +31,11 @@ export class ModelProviderLayer {
     this.calls.push({ taskId, modelId });
     return buildInjection(taskId, model, injectedAt);
   }
+
+  /** Forget a task so a later id reuse can inject again. Calls stay as a history of inject(). */
+  release(taskId: string): void {
+    this.injected.delete(taskId);
+  }
 }
 
 function buildInjection(taskId: string, model: ModelInfo, injectedAt: string): ModelInjection {

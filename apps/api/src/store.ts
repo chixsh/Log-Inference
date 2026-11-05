@@ -5,11 +5,38 @@ export class MemoryStore {
   private readonly containers = new Map<string, ContainerRecord>();
   private readonly artifacts = new Map<string, ArtifactRecord>();
   private logSeq = 0;
+  private insertSeq = 0;
+  private readonly inserted = new Map<string, number>();
   private readonly logBuffers = new Map<string, LogEntry[]>();
   private readonly listeners = new Map<string, Set<(entry: LogEntry) => void>>();
 
   saveTask(task: TaskRecord): void {
+    if (!this.inserted.has(task.task_id)) this.inserted.set(task.task_id, ++this.insertSeq);
     this.tasks.set(task.task_id, task);
+  }
+
+  /**
+   * Drop the task and every in-memory record keyed by its id.
+   * Workdir files are removed by the orchestrator, which owns the data directory.
+   */
+  removeTask(taskId: string): boolean {
+    const existed = this.tasks.delete(taskId);
+    this.containers.delete(taskId);
+    this.logBuffers.delete(taskId);
+    this.listeners.delete(taskId);
+    this.inserted.delete(taskId);
+    for (const key of this.artifacts.keys()) {
+      if (key.startsWith(`${taskId}:`)) this.artifacts.delete(key);
+    }
+    return existed;
+  }
+
+  /** Oldest created_at first. Equal timestamps keep insertion order. */
+  oldestFirst(): TaskRecord[] {
+    return [...this.tasks.values()].sort((a, b) => {
+      if (a.created_at !== b.created_at) return a.created_at < b.created_at ? -1 : 1;
+      return (this.inserted.get(a.task_id) ?? 0) - (this.inserted.get(b.task_id) ?? 0);
+    });
   }
 
   getTask(taskId: string): TaskRecord | undefined {

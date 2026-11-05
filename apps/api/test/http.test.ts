@@ -32,6 +32,8 @@ describe("http api", () => {
     expect(routes).toContain("/stream");
     expect(routes).toContain("stop");
     expect(routes).toContain("imports");
+    expect(spec).toContain("operationId: deleteTask");
+    expect(routes.toLowerCase()).toContain("delete");
   });
 
   it("validates create, lists tasks, streams logs, downloads artifacts, and stops", async () => {

@@ -13,9 +13,11 @@ import {
   type StopResponse,
   type TaskCreatedResponse,
   type TaskDetail,
+  type DeleteTaskResponse,
   type TaskListResponse,
   type TaskStatus,
   type TaskSummary,
+  MAX_RETAINED_TASKS,
 } from "@vtask/shared";
 import { iso, type Clock } from "./clock.js";
 import type { AppConfig } from "./config.js";
@@ -50,7 +52,9 @@ export interface ListQuery {
 
 export class Orchestrator {
   private readonly destroying = new Set<string>();
+  private readonly purged = new Set<string>();
   private readonly stageStarted = new Map<string, number>();
+  private retentionTail: Promise<unknown> = Promise.resolve();
 
   constructor(
     readonly store: MemoryStore,
@@ -63,6 +67,10 @@ export class Orchestrator {
   }
 
   async create(input: unknown, staged?: StagedImport): Promise<TaskCreatedResponse> {
+    return this.withRetention(() => this.createUnlocked(input, staged));
+  }
+
+  private async createUnlocked(input: unknown, staged?: StagedImport): Promise<TaskCreatedResponse> {
     const body = CreateTaskRequestSchema.parse(input);
     if (!getSkill(body.skill)) {
       throw new HttpError(400, "bad_request", `Unknown skill: ${body.skill}`);
@@ -71,9 +79,7 @@ export class Orchestrator {
     if (!model) {
       throw new HttpError(400, "bad_request", `Unknown model: ${body.model}`);
     }
-    if (this.store.countRunning() >= this.config.maxContainers) {
-      throw new HttpError(409, "conflict", "Maximum concurrent containers reached");
-    }
+    await this.prepareRetentionSlot();
 
     const now = iso(this.clock);
     const taskId = randomUUID();
@@ -258,6 +264,15 @@ export class Orchestrator {
     return commitStagedImport(mapping.workdir, staged);
   }
 
+  async delete(taskId: string): Promise<DeleteTaskResponse> {
+    this.assertUuid(taskId);
+    return this.withRetention(async () => {
+      const task = this.requireTask(taskId);
+      await this.purgeTask(task);
+      return { task_id: taskId, deleted: true };
+    });
+  }
+
   async stop(taskId: string, input: unknown): Promise<StopResponse> {
     this.assertUuid(taskId);
     const body = input === undefined || input === null ? {} : StopRequestSchema.parse(input);
@@ -400,13 +415,72 @@ export class Orchestrator {
     );
   }
 
+  /**
+   * Serialize create and delete so a burst of creates cannot leave more than
+   * MAX_RETAINED_TASKS records visible.
+   */
+  private withRetention<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.retentionTail.then(fn, fn);
+    this.retentionTail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  /**
+   * Make room for one new task. When the store already holds MAX_RETAINED_TASKS,
+   * purge the oldest records (and their files) the same way DELETE does.
+   * A create that the container cap still rejects does not purge anything.
+   */
+  private async prepareRetentionSlot(): Promise<void> {
+    const tasks = this.store.oldestFirst();
+    const overflow = tasks.length - (MAX_RETAINED_TASKS - 1);
+    if (overflow <= 0) {
+      if (this.store.countRunning() >= this.config.maxContainers) {
+        throw new HttpError(409, "conflict", "Maximum concurrent containers reached");
+      }
+      return;
+    }
+    const victims = tasks.slice(0, overflow);
+    let runningFreed = 0;
+    for (const victim of victims) {
+      if (this.store.getContainer(victim.task_id)?.status === "running") runningFreed += 1;
+    }
+    if (this.store.countRunning() - runningFreed >= this.config.maxContainers) {
+      throw new HttpError(409, "conflict", "Maximum concurrent containers reached");
+    }
+    for (const victim of victims) {
+      await this.purgeTask(victim);
+    }
+  }
+
+  private async purgeTask(task: TaskRecord): Promise<void> {
+    if (this.purged.has(task.task_id)) return;
+    this.purged.add(task.task_id);
+    this.destroying.add(task.task_id);
+    try {
+      await this.runtime.destroy(task.task_id);
+      removeTaskWorkdir(this.config.dataDir, task.task_id);
+      this.store.removeTask(task.task_id);
+      this.models.release(task.task_id);
+      this.clearStageClock(task.task_id);
+    } catch (error) {
+      this.purged.delete(task.task_id);
+      throw error;
+    } finally {
+      this.destroying.delete(task.task_id);
+    }
+  }
+
   private async destroyContainer(task: TaskRecord, finalStatus: TaskStatus, reason: string): Promise<void> {
-    if (this.destroying.has(task.task_id)) return;
+    if (this.purged.has(task.task_id) || this.destroying.has(task.task_id)) return;
     this.destroying.add(task.task_id);
     const now = iso(this.clock);
     this.appendLog(task.task_id, "INFO", `Stopping container ${task.container_id ?? "(none)"}: ${reason}`);
     this.syncArtifacts(task);
     await this.runtime.destroy(task.task_id);
+    if (this.purged.has(task.task_id) || !this.store.getTask(task.task_id)) return;
     const mapping = this.store.getContainer(task.task_id);
     if (mapping) {
       mapping.status = "stopped";
@@ -425,6 +499,7 @@ export class Orchestrator {
   }
 
   private onAgentEvent(taskId: string, event: AgentEvent): void {
+    if (this.purged.has(taskId)) return;
     const task = this.store.getTask(taskId);
     if (!task) return;
     const touch = () => {
@@ -503,7 +578,7 @@ export class Orchestrator {
   }
 
   private onUnexpectedExit(taskId: string, code: number | null, signal: NodeJS.Signals | null): void {
-    if (this.destroying.has(taskId)) return;
+    if (this.purged.has(taskId) || this.destroying.has(taskId)) return;
     const task = this.store.getTask(taskId);
     if (!task) return;
     const mapping = this.store.getContainer(taskId);
@@ -638,4 +713,25 @@ function roundSeconds(value: number): number {
 
 function isSafeFilename(filename: string): boolean {
   return /^[\w.\-]+$/.test(filename) && !filename.includes("..");
+}
+
+/** Delete `dataDir/<taskId>` and everything under it (imports, report.md, config.toml, artifacts). */
+function removeTaskWorkdir(dataDir: string, taskId: string): void {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(taskId)) return;
+  const root = path.resolve(dataDir);
+  const target = path.resolve(root, taskId);
+  const relative = path.relative(root, target);
+  if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) return;
+  let stat: fs.Stats;
+  try {
+    stat = fs.lstatSync(target);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  if (stat.isSymbolicLink()) {
+    fs.unlinkSync(target);
+    return;
+  }
+  fs.rmSync(target, { recursive: true, force: true });
 }
