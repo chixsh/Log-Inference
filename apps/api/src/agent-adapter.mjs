@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
@@ -124,6 +125,101 @@ export function visibleToolLabel(update) {
   return title;
 }
 
+const PROXY_ENV_KEYS = [
+  "AGENT_HTTPS_PROXY",
+  "HTTPS_PROXY",
+  "https_proxy",
+  "HTTP_PROXY",
+  "http_proxy",
+  "ALL_PROXY",
+  "all_proxy",
+];
+const LOCAL_HTTP_PROXY_PORTS = [10808, 7890, 7897];
+
+export function resolveProxyUrl(env = process.env) {
+  for (const key of PROXY_ENV_KEYS) {
+    const value = typeof env[key] === "string" ? env[key].trim() : "";
+    if (value) return value;
+  }
+  return "";
+}
+
+export function withProxyEnv(env = process.env, proxyUrl = resolveProxyUrl(env)) {
+  /** @type {Record<string, string>} */
+  const next = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (typeof value === "string") next[key] = value;
+  }
+  if (!proxyUrl) return next;
+  for (const key of ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy"]) {
+    if (!next[key]) next[key] = proxyUrl;
+  }
+  if (!next.NO_PROXY && !next.no_proxy) {
+    next.NO_PROXY = "localhost,127.0.0.1,::1";
+    next.no_proxy = next.NO_PROXY;
+  }
+  return next;
+}
+
+export function probeLocalHttpProxy(ports = LOCAL_HTTP_PROXY_PORTS, host = "127.0.0.1") {
+  return new Promise((resolve) => {
+    const tryPort = (index) => {
+      if (index >= ports.length) {
+        resolve("");
+        return;
+      }
+      const port = ports[index];
+      const sock = net.connect({ host, port });
+      const finish = (ok) => {
+        sock.removeAllListeners();
+        sock.destroy();
+        if (ok) resolve(`http://${host}:${port}`);
+        else tryPort(index + 1);
+      };
+      sock.setTimeout(200);
+      sock.once("connect", () => finish(true));
+      sock.once("timeout", () => finish(false));
+      sock.once("error", () => finish(false));
+    };
+    tryPort(0);
+  });
+}
+
+export async function resolveGrokProxyUrl(env = process.env) {
+  return resolveProxyUrl(env) || probeLocalHttpProxy();
+}
+
+export function describeAgentNotification(message) {
+  if (!message || typeof message !== "object") return null;
+  const method = message.method;
+  if (method !== "session/update" && method !== "_x.ai/session/update") return null;
+  const update = message.params?.update ?? {};
+  const kind = update.sessionUpdate;
+  if (kind === "retry_state") {
+    const attempt = update.attempt ?? "?";
+    const max = update.max_retries ?? "?";
+    const reason = String(update.reason ?? update.error_type ?? "retry");
+    const state = update.type ?? "retrying";
+    if (state === "retrying") {
+      return { level: "WARN", message: `Model request retry ${attempt}/${max}: ${reason}` };
+    }
+    if (state === "exhausted" || state === "failed") {
+      return { level: "ERROR", message: `Model request failed after ${attempt} retries: ${reason}` };
+    }
+    return { level: "INFO", message: `Model request ${state} (${attempt}/${max})` };
+  }
+  if (kind === "auth_status" || /auth/i.test(String(kind ?? ""))) {
+    const detail = update.reason || update.error || update.message || JSON.stringify(update);
+    return { level: "WARN", message: `Grok auth: ${detail}` };
+  }
+  return null;
+}
+
+function stderrLevel(text) {
+  if (/auth refresh failed|OIDC token refresh failed|error sending request for url/i.test(text)) return "ERROR";
+  return "INFO";
+}
+
 export function createTextBuffer(onLine) {
   let buf = "";
   let timer = null;
@@ -159,9 +255,22 @@ function allowOption(options) {
 
 if (isMain) {
 const spec = launch();
+const grokProxy = backend === "grok" ? await resolveGrokProxyUrl(process.env) : "";
+const childEnv = backend === "grok" ? withProxyEnv(process.env, grokProxy) : process.env;
+if (backend === "grok") {
+  emit({
+    type: "log",
+    level: grokProxy ? "INFO" : "WARN",
+    message: grokProxy
+      ? `Grok process using proxy ${grokProxy}`
+      : "Grok process has no HTTP(S)_PROXY; model requests go direct",
+    ts: new Date().toISOString(),
+    container_id: containerId,
+  });
+}
 const child = spawn(spec.command, spec.args, {
   cwd: workdir,
-  env: process.env,
+  env: childEnv,
   stdio: ["pipe", "pipe", "pipe"],
 });
 let stopping = false;
@@ -266,6 +375,17 @@ function onAgentMessage(message) {
     );
     return;
   }
+  const notice = describeAgentNotification(message);
+  if (notice) {
+    emit({
+      type: "log",
+      level: notice.level,
+      message: notice.message,
+      ts: new Date().toISOString(),
+      step,
+      container_id: containerId,
+    });
+  }
   if (message.method !== "session/update") return;
   const update = message.params?.update ?? {};
   if (update.sessionUpdate === "agent_message_chunk") {
@@ -365,7 +485,13 @@ childLines.on("line", (line) => {
 child.stderr.on("data", (buf) => {
   const text = buf.toString("utf8").trim();
   if (!text || stopping) return;
-  emit({ type: "log", level: "INFO", message: text, ts: new Date().toISOString(), container_id: containerId });
+  emit({
+    type: "log",
+    level: stderrLevel(text),
+    message: text,
+    ts: new Date().toISOString(),
+    container_id: containerId,
+  });
 });
 child.once("exit", (code, signal) => {
   if (stopping) return;
