@@ -164,7 +164,10 @@ export class Orchestrator {
       }
     }
     const executionId = randomUUID();
-    const promptText = composePrompt(body.description, attached);
+    const promptText = composePrompt(body.description, attached, {
+      skillId: body.skill,
+      phase: "create",
+    });
     try {
       this.runtime.send(taskId, { type: "prompt", id: executionId, text: promptText });
     } catch (error) {
@@ -210,7 +213,11 @@ export class Orchestrator {
     const attached: ImportFile[] = [];
     if (staged) attached.push(await commitStagedImport(mapping.workdir, staged));
     if (body.import_filename) attached.push(lookupImport(mapping.workdir, body.import_filename));
-    const promptText = composePrompt(body.prompt, attached);
+    const promptText = composePrompt(body.prompt, attached, {
+      skillId: task.skill,
+      phase: "execute",
+      emptyPromptHypothesis: task.execution_count <= 1 ? task.description : undefined,
+    });
 
     const now = iso(this.clock);
     const executionId = randomUUID();

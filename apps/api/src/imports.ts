@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { fileURLToPath } from "node:url";
 import { MAX_IMPORT_BYTES, MAX_IMPORT_FILES, MAX_IMPORT_TOTAL_BYTES, type ImportFile } from "@vtask/shared";
 import { HttpError } from "./http-error.js";
 import { assertSafeFilename, realpathInside } from "./sandbox.js";
@@ -39,10 +40,151 @@ export function assertImportType(filename: string, mimetype?: string): void {
   }
 }
 
-export function composePrompt(userText: string, imports: ImportFile[]): string {
+export interface ComposePromptOptions {
+  /** Catalog skill id. When set, look for `skills/<id>/PROMPT-TEMPLATE.md`. */
+  skillId?: string;
+  /** Directory of `<skill-id>/PROMPT-TEMPLATE.md` folders. Defaults to the repo `skills/` directory. */
+  skillsRoot?: string;
+  /**
+   * `create` builds the first ACP prompt from the skill execute fence when that file exists.
+   * `execute` keeps the caller prompt and only appends IMPORT lines.
+   */
+  phase?: "create" | "execute";
+  /**
+   * First execute only, and only when `userText` is empty: task description used as the
+   * hypothesis entrance if create never sent the skill template. Ignored when the prompt is non-empty.
+   */
+  emptyPromptHypothesis?: string;
+}
+
+const SKILL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const EXECUTE_HEADING = /首轮\s*execute|execute[-\s]?template/i;
+
+/**
+ * ACP prompt text. Looks only at `skills/<id>/PROMPT-TEMPLATE.md` (never `docs/Prompt-Templates.md`).
+ * Skills without that file, or without a 首轮 execute / execute-template fence, stay
+ * `userText` plus `IMPORT path=… bytes=… sha256=…` lines.
+ * Create, when the fence exists, uses that file's description section plus the execute
+ * fence as the spine, and injects the skill id, task description (hypothesis entrance,
+ * R-GAP-15), and IMPORT lines.
+ */
+export function composePrompt(userText: string, imports: ImportFile[], options?: ComposePromptOptions): string {
+  const skillId = options?.skillId;
+  const template = skillId ? readSkillTemplate(skillId, options?.skillsRoot) : null;
+  if (!template || !shouldUseTemplate(userText, options)) return appendImportLines(userText, imports);
+  const hypothesis = options?.phase === "execute" ? (options.emptyPromptHypothesis ?? "") : userText;
+  const parts = [
+    `Skill: ${skillId}`,
+    "",
+    "Task description (hypothesis entrance only, R-GAP-15):",
+    hypothesis.trim(),
+  ];
+  if (template.description) parts.push("", template.description);
+  parts.push("", template.execute);
+  return appendImportLines(parts.join("\n"), imports);
+}
+
+function shouldUseTemplate(userText: string, options?: ComposePromptOptions): boolean {
+  const phase = options?.phase ?? "create";
+  if (phase === "create") return true;
+  return userText.trim().length === 0 && options?.emptyPromptHypothesis !== undefined;
+}
+
+function appendImportLines(userText: string, imports: ImportFile[]): string {
   if (imports.length === 0) return userText;
   const lines = imports.map((item) => `IMPORT path=${item.path} bytes=${item.size} sha256=${item.sha256}`);
   return `${userText}\n\n${lines.join("\n")}\n`;
+}
+
+const DESCRIPTION_HEADING = /描述模板|description(?:\s|-)?template/i;
+
+interface SkillPromptTemplate {
+  /** Body of the description section, including its heading, when the file has one. */
+  description: string | null;
+  /** First-round execute fence (hard constraints). */
+  execute: string;
+}
+
+/** Markdown from a matching heading through the line before the next same-or-higher heading. */
+function extractSection(markdown: string, headingRe: RegExp): string | null {
+  const lines = markdown.split(/\r?\n/);
+  let start = -1;
+  let level = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    const heading = /^(#{1,6})\s+/.exec(line);
+    if (!heading) continue;
+    if (start < 0) {
+      if (headingRe.test(line)) {
+        start = i;
+        level = heading[1].length;
+      }
+      continue;
+    }
+    if (heading[1].length <= level) return lines.slice(start, i).join("\n").trim() || null;
+  }
+  if (start < 0) return null;
+  const text = lines.slice(start).join("\n").trim();
+  return text.length > 0 ? text : null;
+}
+
+/**
+ * First fenced block under a 首轮 execute / execute-template heading.
+ * Headings inside the fence (the A–E contract) stay in the block.
+ */
+function extractExecuteTemplate(markdown: string): string | null {
+  const lines = markdown.split(/\r?\n/);
+  let inSection = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (/^#{1,6}\s+/.test(line)) {
+      inSection = EXECUTE_HEADING.test(line);
+      continue;
+    }
+    if (!inSection || !/^\s*```/.test(line)) continue;
+    const body: string[] = [];
+    for (let j = i + 1; j < lines.length; j++) {
+      if (/^\s*```/.test(lines[j] ?? "")) {
+        const text = body.join("\n").trim();
+        return text.length > 0 ? text : null;
+      }
+      body.push(lines[j] ?? "");
+    }
+    return null;
+  }
+  return null;
+}
+
+function defaultSkillsRoot(): string {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 8; i++) {
+    if (fs.existsSync(path.join(dir, "pnpm-workspace.yaml"))) return path.join(dir, "skills");
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../skills");
+}
+
+function readSkillTemplate(skillId: string, skillsRoot?: string): SkillPromptTemplate | null {
+  if (!SKILL_ID_PATTERN.test(skillId)) return null;
+  const root = path.resolve(skillsRoot ?? defaultSkillsRoot());
+  const skillDir = path.join(root, skillId);
+  const file = path.join(skillDir, "PROMPT-TEMPLATE.md");
+  try {
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return null;
+    const realRoot = fs.realpathSync(root);
+    const realSkillDir = fs.realpathSync(skillDir);
+    const realFile = fs.realpathSync(file);
+    if (!realSkillDir.startsWith(realRoot + path.sep)) return null;
+    if (!realFile.startsWith(realSkillDir + path.sep)) return null;
+    const markdown = fs.readFileSync(realFile, "utf8");
+    const execute = extractExecuteTemplate(markdown);
+    if (!execute) return null;
+    return { description: extractSection(markdown, DESCRIPTION_HEADING), execute };
+  } catch {
+    return null;
+  }
 }
 
 export function isBinaryImport(filename: string): boolean {

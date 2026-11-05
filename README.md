@@ -11,7 +11,7 @@ V1 runs the container as a child process. The agent is a stub that speaks a line
 - `packages/shared` — skill/model catalog and Zod schemas aligned with `docs/openapi.yaml`
 - `docs/` — PRD, architecture, web prototype notes, OpenAPI, screenshots
 - `docs/domain/ota-scene-reconstruct/` — DRAFT scene-reconstruct working copy (spec SoT remains ota-docs/arch)
-- `skills/ota-scene-reconstruct/` — skill body for catalog id `ota-scene-reconstruct` (select it at task create; the V1 stub does not execute the body)
+- `skills/ota-scene-reconstruct/` — skill body for catalog id `ota-scene-reconstruct` (select it at task create; the V1 stub records the id and does not execute the body). `PROMPT-TEMPLATE.md` supplies the 首轮 execute fence that Orchestrator create uses for the first ACP prompt.
 - `decisions.tsv` — decisions made while building V1
 - `scripts/e2e-smoke.sh` — curl smoke test against a running API
 
@@ -46,6 +46,9 @@ Large logs are not pasted into `description` or `prompt` (both stay at 10000 cha
 - `POST /api/v1/tasks/{id}/imports` then `POST .../execute` with `import_filename`
 
 The orchestrator checks size (32 MiB per file, 64 MiB and 8 files per task), type (`.log`, `.txt`, or `.md`), and content (non-empty UTF-8 text, no NUL bytes) before it writes `workdir/imports/<name>`. The ACP prompt contains `IMPORT path=<absolute> bytes=<n> sha256=<hex>` only. The agent stream-reads that path and will not follow a symlink or `..` outside the task workdir.
+
+On create, a skill that ships `skills/<id>/PROMPT-TEMPLATE.md` with a 首轮 execute / execute-template fence gets that file as the first ACP prompt: its description section plus the execute hard constraints, with the skill id, task description, and IMPORT lines injected. Skills without that file still send the description plus IMPORT lines. This path does not read `docs/Prompt-Templates.md`. Follow-up execute still sends the caller's own `prompt` plus any new IMPORT lines. The V1 stub records the skill id and does not load or execute `SKILL.md`.
+
 | `AGENT_FAST` | unset | Set to `1` to make the stub agent emit with almost no delay |
 
 ## Test

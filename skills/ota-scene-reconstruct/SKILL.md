@@ -8,7 +8,7 @@
 | Customer SoT | `ota-docs/arch` (`/workspace/ota-docs/arch/OTA-SCENE-RECONSTRUCT-SPEC-v1.md`). If SoT and this copy differ, SoT wins; re-sync before treating this skill as current. |
 | On conflict inside the spec | **§7.1 overrides** earlier sections. |
 
-Index of rule ids: `skills/ota-scene-reconstruct/RULES-INDEX.md`. Shape of a finished report: `skills/ota-scene-reconstruct/GOLDEN.md`.
+Index of rule ids: `skills/ota-scene-reconstruct/RULES-INDEX.md`. Shape of a finished report: `skills/ota-scene-reconstruct/GOLDEN.md`. First ACP prompt: `skills/ota-scene-reconstruct/PROMPT-TEMPLATE.md` (Orchestrator create reads the 首轮 execute fence; callers do not paste it).
 
 ## When to use
 
@@ -209,4 +209,4 @@ Then the step-7 next-package list. Do not add a sixth contract section that smug
 
 ## What this skill does not do
 
-It does not change Orchestrator APIs, the OpenAPI evidence schema, Docker, or the agent stub. Selecting it in V1 is `create task → skill=ota-scene-reconstruct`. Execution of this body waits on a real model that loads this file. Sync from `ota-docs/arch` is manual.
+It does not change Orchestrator HTTP shapes, the OpenAPI evidence schema, Docker, or the agent stub. Selecting it in V1 is `create task → skill=ota-scene-reconstruct`. Create composes the first ACP prompt only from this directory's `PROMPT-TEMPLATE.md` (description section plus the 首轮 execute hard constraints, with skill id, the task description, and IMPORT lines injected). It does not use `docs/Prompt-Templates.md`. The stub still only records the id and does not load or execute this file. Execution of this body waits on a real model that loads this file. Sync from `ota-docs/arch` is manual.
