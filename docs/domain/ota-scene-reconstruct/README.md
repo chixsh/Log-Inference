@@ -21,7 +21,7 @@
 
 ## 在 V1 里选用
 
-创建任务时选择 skill `ota-scene-reconstruct`（Web 创建页的 Skill 下拉，或 `POST /api/v1/tasks` 的 `skill` 字段）：create task → skill=`ota-scene-reconstruct`。问题描述不是硬输入；没有缺陷正文时，在必填的 `description` 里写明无问题描述，Skill 进入盲样模式（整案结论最高 MED）。日志用导入，不贴进描述，执行提示里的 `IMPORT path=<绝对路径> bytes=<n> sha256=<hex>` 才是观测入口。作业正文在 `skills/ota-scene-reconstruct/`（`SKILL.md` 照做规格 §6 与 §7.1，`GOLDEN.md` 指向本目录三份样例的形状）。V1 Agent 仍是 stub，只记录所选 id，不会执行 Skill 正文。
+创建任务时选择 skill `ota-scene-reconstruct`（Web 创建页的 Skill 下拉，或 `POST /api/v1/tasks` 的 `skill` 字段）：create task → skill=`ota-scene-reconstruct`。问题描述不是硬输入；没有缺陷正文时，在必填的 `description` 里写明无问题描述，Skill 进入盲样模式（整案结论最高 MED）。日志用导入，不贴进描述，执行提示里的 `IMPORT path=<绝对路径> bytes=<n> sha256=<hex>` 才是观测入口。作业正文在 `skills/ota-scene-reconstruct/`（`SKILL.md` 照做规格 §6 与 §7.1，`GOLDEN.md` 指向本目录三份样例的形状）。Create 时 Orchestrator 读取 `skills/ota-scene-reconstruct/PROMPT-TEMPLATE.md` 的首轮 execute 围栏，在服务端拼出第一条 ACP prompt（skill id、description 作为假设入口、IMPORT 行）。Web 预填不是主路径。V1 Agent 仍是 stub，只记录所选 id，不会加载或执行 Skill 正文。
 
 ## 与 V1 产品边界
 

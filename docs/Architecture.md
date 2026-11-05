@@ -85,6 +85,8 @@ sequenceDiagram
     Orch-->>User: 返回 task_id + container_id
 ```
 
+当 `skills/<skill-id>/PROMPT-TEMPLATE.md` 含标题为「首轮 execute」或 `execute-template` 的围栏时，Orchestrator 在 create 时用该围栏作为第一条 ACP `prompt` 的主干，并写入 skill id、任务 description（假设入口，R-GAP-15）以及 `IMPORT path=… bytes=… sha256=…` 行。没有该围栏的技能仍把 description（有导入时再追加 IMPORT 行）原样下发。继续执行仍接受调用方自己的 `prompt` 并追加本轮 IMPORT。请求/响应形状不变。V1 stub 只记录 skill id，不加载、不执行 `SKILL.md`。
+
 ### 7.2 继续执行指令
 
 ```mermaid
