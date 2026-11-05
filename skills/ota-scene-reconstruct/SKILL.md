@@ -4,7 +4,7 @@
 |-------|--------|
 | id | `ota-scene-reconstruct` |
 | Status | Runnable procedure for humans and a future agent. V1's stub agent records the id and does not execute this file. |
-| Rule source | `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (working copy of **DRAFT v1.2.2**) |
+| Rule source | `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (working copy of **DRAFT v1.2.3**) |
 | Customer SoT | `ota-docs/arch` (`/workspace/ota-docs/arch/OTA-SCENE-RECONSTRUCT-SPEC-v1.md`). If SoT and this copy differ, SoT wins; re-sync before treating this skill as current. |
 | On conflict inside the spec | **§7.2 overrides §7.1 which overrides** earlier sections. |
 
@@ -171,33 +171,38 @@ Hop ids to resolve MSO against: H-CLOUD, H-CFG→FA, H-INV, H-MANIFEST, H-PRECON
 
 ## Hard output contract
 
-Write the final conclusion to the task artifact **`report.md`** (Markdown). Download stays on the existing artifacts path (single file or zip). Do not open a new protocol, do not change openapi, and do not ask Orchestrator or Web to post-process mermaid. This skill writes the file.
+Write the final conclusion to the task artifact **`report.md`** (Markdown). Download stays on the existing artifacts path (single file or zip). Do not open a new protocol, do not change openapi, and do not ask Orchestrator or Web to post-process mermaid or diff. This skill writes the file. The carrier is **`report.md` only** (no companion HTML).
 
-The report is incomplete if any of A–E is missing. Extra preamble is allowed and, when step 1-table applies, required **before** A. Write the five headings exactly:
+From **DRAFT v1.2.3** (§0.1 show-me), lead with one verdict sentence and a grade. Put each visual block next to the one or two sentences it supports. Emit only the smallest view that makes the point. The report is incomplete if any of A–E is missing. Headings marked 字面 must match exactly. Do not add a sixth contract section that smuggles a HIGH conclusion the short-board forbids.
 
-```markdown
-## A 硬事实
+**Skeleton (§0.1).** Write the blocks in this order:
 
-Observations the logs support directly. Each item has a timestamp and/or index and the source module. No inference verbs (因此 / 根因 / caused by) in this section.
+| Order | Block | Rule |
+|-------|-------|------|
+| 0 | Blind preamble only | A quality table and the campaign/task table may sit **before** the `#` verdict (R-GAP-18 / V6). No other long preamble. |
+| 1 | `# <一句话结论> · <HIGH\|MED\|LOW>` | The only H1. The grade word is only HIGH, MED, or LOW (§5.1). Take the §5 short-board. Do not grade above the §5.4 ceiling of the scope that sentence covers. Blind whole-case ≤ MED (R-GAP-18). |
+| 2 | Meta table | Immediately after the H1. At least four rows: `taskId / 战役`, `时间窗 + 时区依据`, `模式` (有题 / 盲样), `包内模块`. |
+| 3 | `## 路径（期望 vs 观测）` (字面) | At most two lead sentences, then one ` ```diff ` path diff. If A cannot assert any hop deviation (for example A is empty), write only this line and no fence: `（无足够跳变对照，跳过 path diff）`. |
+| 4 | `## A 硬事实` (字面) | Optional stuck call-tree first, then numbered hard facts. Each item has a timestamp and/or index and the source module. No inference verbs (因此 / 根因 / caused by). |
+| 4a | `### 时序` | Inside A, after the fact list and before `## B 推断`. One mermaid `sequenceDiagram`, or the mermaid skip line. Not a new contract section. |
+| 5 | `## B 推断` (字面) | One row per inference: claim, rule id (R-GAP-* and/or D-*/H-*), evidence pointer into A, E, X, C, K, **grade = min**. Name the surviving competitor whenever the grade is MED or LOW. |
+| 6 | `## C 缺口` (字面) | Each gap: what minimum observation is missing, and which conclusions that absence forbids. Include the observation-quality downgrades from step 1. N/A claims live here. |
+| 7 | `## D 备选场景` (字面) | At least one scene compatible with the residue when R-GAP-10 applies, each with a grade ≤ MED unless a later observation excludes it. Optional fork tree. If nothing remains unexcluded, say so and point at the excluding hard fact. Do not drop D. |
+| 8 | `## E 天花板` (字面) | Three rows: 模块内 / 跨模块 / 整车, each a single grade from §5.4. Blind mode: the case sentence in front of these rows is ≤ MED. |
+| 9 | `## 下一包` | The step-7 next-package list, ordered by §2.4 priority. |
 
-## B 推断
+**Visual vocabulary — only these four fenced blocks:**
 
-One row per inference: claim, rule id (R-GAP-* and/or D-*/H-*), evidence pointer into A, E, X, C, K, **grade = min**. Name the surviving competitor whenever the grade is MED or LOW.
+| Fence | When | Markers |
+|-------|------|---------|
+| path diff ` ```diff ` | Under `## 路径（期望 vs 观测）`, unless the skip line applies | Leading space = expected and observed in A. `-` = expected but not observed or not achieved in A. `+` = a deviation that A actually observed, with a D-* id. Hop names are SPEC short names (H-*) or log function names. An unobserved hop is neither a space line nor a `+` line. |
+| stuck call-tree ` ```text ` | Optional. A has a clear pin (D-PAIR / D-ACCEPT-STALL / D-APPROVAL-STALL, or the same shape) | Process or hop stack and the stuck frame. Every node matches an A number. |
+| mermaid `sequenceDiagram` | Under `### 时序`, when the sequence-diagram condition below holds | v1.2.2 hard syntax, table below, unchanged. |
+| fork tree ` ```text ` | Optional, under `## D 备选场景` | Shallow tree, at most two levels. D's heading and prose stay required. Each fork ≤ MED (R-GAP-10). Every node matches a D fork. |
 
-## C 缺口
+Do not invent an actor or a call that A does not contain. Do not draw B, C, D, or E into the mermaid, and do not put them on a path-diff `+` line. Do not repeat a visual block as a long paragraph.
 
-Each gap: what minimum observation is missing, and which conclusions that absence forbids. Include the observation-quality downgrades from step 1. N/A claims live here.
-
-## D 备选场景
-
-At least one scene compatible with the residue when R-GAP-10 applies, each with a grade ≤ MED unless a later observation excludes it. If nothing remains unexcluded, say so and point at the excluding hard fact. Do not drop D.
-
-## E 天花板
-
-Three rows: 模块内 / 跨模块 / 整车, each a single grade from §5.4. Blind mode: the case sentence in front of these rows is ≤ MED.
-```
-
-**Sequence diagram (§0.1), after A and before B.** Insert it only when A has ≥1 hard fact with a timestamp or index **and** ≥2 actors can be taken from A. Then write exactly one fenced `mermaid` `sequenceDiagram` that orders those A events as messages or activations. Actor names come only from modules or roles that appear in A (Cloud / OtaClient / Master / FA / CSM / IDC / ECU / Diag…). Do not invent an actor or a call that A does not contain. Same-timestamp or otherwise unordered events use `Note over` marked 无序/同窗; do not invent order to fill the diagram. Do not draw B, C, D, or E into the diagram, and do not turn customer wording into messages. Every edge must correspond to an item in A.
+**Sequence diagram (§0.1), under `### 时序`, at the end of A and before B.** Insert it only when A has ≥1 hard fact with a timestamp or index **and** ≥2 actors can be taken from A. Then write exactly one fenced `mermaid` `sequenceDiagram` that orders those A events as messages or activations. Actor names come only from modules or roles that appear in A (Cloud / OtaClient / Master / FA / CSM / IDC / ECU / Diag…). Do not invent an actor or a call that A does not contain. Same-timestamp or otherwise unordered events use `Note over` marked 无序/同窗; do not invent order to fill the diagram. Do not draw B, C, D, or E into the diagram, and do not turn customer wording into messages. Every edge must correspond to an item in A.
 
 **Coverage (§0.1).** 一张图应覆盖 **本重建主时间线上、与结论相关的全部 A 时序事件**（可压缩措辞，不可只挑 1 条「代表」）。无关历史对照段可省略，但须在图前一行注明省略了哪些 A 编号. One diagram covers every timed A fact on the main timeline that the conclusion depends on. Compress wording; do not pick a single representative fact. If you omit historical-contrast A items, one line before the fence names the omitted A ids.
 
@@ -210,9 +215,9 @@ Three rows: 模块内 / 跨模块 / 整车, each a single grade from §5.4. Blin
 | No bare `#` | 消息/Note 正文 **禁止裸 `#`**（mermaid 会当行注释吃掉后半句）；需要井号时改写或去掉. No bare `#` in message or Note text. Rewrite or drop the hash. |
 | participant | 用稳定短名（`OtaClient`/`UCM`/`FA`/`CSM`…）；`participant X as Y` 可选；不得 invent A 未出现的名. Stable short names. Do not invent a name absent from A. |
 
-Otherwise — A empty, a blind sample that has only a quality or task table and no timed events, or a single actor so no edge is possible — do not draw a diagram. At the end of A, or where the diagram would have gone, write this one line and nothing else in its place: `（无足够 A 硬事实时序，跳过 mermaid）`.
+Otherwise — A empty, a blind sample that has only a quality or task table and no timed events, or a single actor so no edge is possible — do not draw a diagram. Under `### 时序`, write this one line and nothing else in its place: `（无足够 A 硬事实时序，跳过 mermaid）`.
 
-Then the step-7 next-package list. Do not add a sixth contract section that smuggles a HIGH conclusion the short-board forbids.
+Then `## 下一包` (the step-7 list). Do not add a sixth contract section that smuggles a HIGH conclusion the short-board forbids.
 
 ### Self-check before you finish (spec §7 and §7.1)
 
@@ -223,7 +228,8 @@ Then the step-7 next-package list. Do not add a sixth contract section that smug
 - V5 direction, if this is an A19-G-shaped task switch: stuck in vehicle-package transfer; cancel success ≠ IDLE.
 - V6: blind (无问题描述 / 无标题) → case conclusion ≤ MED and the task table is in the report.
 - V7: a fail-then-success pair is not graded HIGH off the success line.
-- V11 (§0.1): `report.md` is the downloadable final conclusion. If A has ≥1 timed hard fact and ≥2 actors, one **parseable** mermaid `sequenceDiagram` sits after A and before B, its actors are a subset of A, it covers the main-timeline A facts (omitted historical-contrast A ids named on the line before the fence), and there is no bare `#` in message or Note text. Self-check: 每个 `Note over` 逗号分隔的参与方 ≤2 / every `Note over` has ≤2 comma-separated actors; the diagram must be parseable; exactly one fenced mermaid block. `Note over` with 3 or more actors (for example `Note over UCM,CSM,OtaClient:`) fails V11. Otherwise the skip line `（无足够 A 硬事实时序，跳过 mermaid）` is present and there is no empty diagram. B/C/D/E are not in the diagram.
+- V11 (§0.1): `report.md` is the downloadable final conclusion. If A has ≥1 timed hard fact and ≥2 actors, one **parseable** mermaid `sequenceDiagram` sits under `### 时序` at the end of A and before B, its actors are a subset of A, it covers the main-timeline A facts (omitted historical-contrast A ids named on the line before the fence), and there is no bare `#` in message or Note text. Self-check: 每个 `Note over` 逗号分隔的参与方 ≤2 / every `Note over` has ≤2 comma-separated actors; the diagram must be parseable; exactly one fenced mermaid block. `Note over` with 3 or more actors (for example `Note over UCM,CSM,OtaClient:`) fails V11. Otherwise the skip line `（无足够 A 硬事实时序，跳过 mermaid）` is present and there is no empty diagram. B/C/D/E are not in the diagram.
+- V12 (§0.1, §7.2.6): `report.md` follows the show-me skeleton. The first heading is `# <一句话结论> · HIGH|MED|LOW` (blind whole-case ≤ MED; a quality table and the campaign/task table may precede that H1 and do not replace it). A meta table follows the H1. The literal heading `## 路径（期望 vs 观测）` is present. When A can assert ≥1 hop deviation, that section contains one ` ```diff ` whose space lines and `+` lines each correspond to an A number; a `+` line must not invent a hop absent from A. Otherwise the only path-diff text is the skip line `（无足够跳变对照，跳过 path diff）` and there is no empty diff fence. A–E literal headings are unchanged. Mermaid rules are the same as V11. Stuck call-tree and fork tree are optional; if present, each node matches an A number or a D fork.
 
 ## What this skill does not do
 
