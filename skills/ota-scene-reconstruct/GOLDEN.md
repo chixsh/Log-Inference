@@ -1,8 +1,8 @@
 # Golden shape — ota-scene-reconstruct
 
-These three sample reports are **shape** expectations for a finished reconstruction. They are not an automated DLT engine, not a golden-file diff harness, and not a license to copy their sentences onto a new log. Binary logs stay outside git. Rule text stays in `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (DRAFT v1.1). The procedure that must produce this shape is `SKILL.md`.
+These three sample reports are **shape** expectations for a finished reconstruction. They are not an automated DLT engine, not a golden-file diff harness, and not a license to copy their sentences onto a new log. Binary logs stay outside git. Rule text stays in `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (DRAFT v1.2). On conflict, §7.2 overrides §7.1 which overrides earlier sections. The procedure that must produce this shape is `SKILL.md`.
 
-Reports written before v1.1 sometimes use draft deviation names from their own pressure-test notes. New runs use the ids §7.1 actually adopted (`D-ACCEPT-STALL`, `D-POLL-NOTIMEOUT`, `D-LOG-CONTRADICT`, `D-WAIT-BURST`, and R-GAP-13…18).
+Reports written before v1.1 sometimes use draft deviation names from their own pressure-test notes. New runs use the ids §7.1 actually adopted (`D-ACCEPT-STALL`, `D-POLL-NOTIMEOUT`, `D-LOG-CONTRADICT`, `D-WAIT-BURST`, and R-GAP-13…18) and, as the latest override layer, the §7.2 ids (`D-APPROVAL-STALL`, `D-ROLLBACK-MASKED`, `D-STATE-MIX`, `D-DM-WAIT`, `D-FINISH-FAIL`, and R-GAP-19…27).
 
 ## pv-093 — mute busy, Accept, progress 0
 
