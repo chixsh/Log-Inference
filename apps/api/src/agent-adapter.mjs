@@ -38,6 +38,36 @@ function templateBody() {
   return fenced[1].replace(/\s+$/, "");
 }
 
+function skillOwnsPromptTemplate(skillName, skillsRoot) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(String(skillName ?? ""))) return false;
+  const root = path.resolve(
+    skillsRoot ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../skills"),
+  );
+  const file = path.resolve(root, skillName, "PROMPT-TEMPLATE.md");
+  if (!file.startsWith(root + path.sep)) return false;
+  try {
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
+    const realRoot = fs.realpathSync(root);
+    const realSkillDir = fs.realpathSync(path.join(root, skillName));
+    const realFile = fs.realpathSync(file);
+    return realSkillDir.startsWith(realRoot + path.sep) && realFile.startsWith(realSkillDir + path.sep);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * First ACP turn. A skill that ships `skills/<id>/PROMPT-TEMPLATE.md` already had that
+ * file composed by the orchestrator — send it unchanged. Do not wrap it with
+ * `docs/Prompt-Templates.md`. Skills without that file keep the existing adapter prompt.
+ */
+export function selectAcpPrompt({ backend, skillName, text, skillsRoot, firstTurn }) {
+  const raw = String(text ?? "");
+  if (!firstTurn) return raw;
+  if (skillOwnsPromptTemplate(skillName, skillsRoot)) return raw;
+  return buildAcpPrompt({ backend, skillName, text: raw });
+}
+
 export function buildAcpPrompt({ backend, skillName, text }) {
   const imports = [];
   const description = [];
@@ -269,7 +299,7 @@ async function runPrompt(message) {
   try {
     const result = await send("session/prompt", {
       sessionId,
-      prompt: [{ type: "text", text: step === 1 ? buildAcpPrompt({ backend, skillName: skill, text: message.text }) : (message.text ?? "") }],
+      prompt: [{ type: "text", text: selectAcpPrompt({ backend, skillName: skill, text: message.text, firstTurn: step === 1 }) }],
     });
     const stopReason = result && typeof result.stopReason === "string" ? result.stopReason : "end_turn";
     const conclusion = (turn?.summary ?? "").trim();

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { selectAcpPrompt } from "../src/agent-adapter.mjs";
 import { composePrompt, spoolUpload } from "../src/imports.js";
 import { makeStack, waitFor, SAMPLE_TASK, type TestStack } from "./helpers.js";
 
@@ -70,7 +71,8 @@ describe("composePrompt", () => {
     expect(text).toContain("busy ≠ unreachable");
     expect(text).toContain("## A 硬事实");
     expect(text).toContain(`IMPORT path=${IMPORT.path} bytes=${IMPORT.size} sha256=${IMPORT.sha256}`);
-    expect(text).not.toContain("现象：{一句话症状}");
+    expect(text).toContain("现象：{一句话症状}");
+    expect(text.indexOf("现象：{一句话症状}")).toBeLessThan(text.indexOf("Load and follow skills/demo-skill/SKILL.md"));
     expect(text).not.toContain("NOT_THE_SPINE");
 
     writeSkill(root, "english-skill", "## execute-template\n\n```text\nENGLISH_FENCE_BODY\n```\n");
@@ -152,7 +154,46 @@ describe("composePrompt", () => {
     expect(text).toContain("busy ≠ unreachable");
     expect(text).toContain("## E 天花板");
     expect(text).toContain(`IMPORT path=${IMPORT.path} bytes=${IMPORT.size} sha256=${IMPORT.sha256}`);
-    expect(text).not.toContain("现象：{一句话症状");
+    expect(text).toContain("## 描述模板（Create → description）");
+    expect(text).toContain("现象：{一句话症状");
+    expect(text).toContain("盲样模式（R-GAP-18）");
+    expect(text.indexOf("现象：{一句话症状")).toBeLessThan(text.indexOf("Hard inequalities every run:"));
+    expect(text).not.toContain("不要改代码");
+    expect(text).not.toContain("[ 主技能 ]");
+    expect(text).not.toContain("docs/Prompt-Templates.md");
+  });
+
+  it("sends a skill-owned template unchanged and does not wrap it as the pstack prompt", () => {
+    const text = composePrompt("禁言失败后进度一直 0", [IMPORT], {
+      skillId: "ota-scene-reconstruct",
+      phase: "create",
+    });
+    const sent = selectAcpPrompt({
+      backend: "grok",
+      skillName: "ota-scene-reconstruct",
+      text,
+      firstTurn: true,
+    });
+    expect(sent).toBe(text);
+    expect(sent).toContain("busy ≠ unreachable");
+    expect(sent).toContain("现象：{一句话症状");
+    expect(sent).not.toContain("不要改代码");
+    expect(sent).not.toContain("[ 主技能 ]");
+
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vtask-skills-"));
+    writeSkill(root, "demo-skill", DEMO_TEMPLATE);
+    const owned = selectAcpPrompt({
+      backend: "qoder",
+      skillName: "demo-skill",
+      text: "already composed",
+      skillsRoot: root,
+      firstTurn: true,
+    });
+    expect(owned).toBe("already composed");
+    expect(selectAcpPrompt({ backend: "grok", skillName: "demo-skill", text: "follow", skillsRoot: root, firstTurn: false })).toBe(
+      "follow",
+    );
+    fs.rmSync(root, { recursive: true, force: true });
   });
 });
 
@@ -191,9 +232,12 @@ describe("orchestrator create compose", () => {
     expect(first).toContain("Load and follow skills/ota-scene-reconstruct/SKILL.md");
     expect(first).toContain("Task description is a hypothesis entrance only (R-GAP-15)");
     expect(first).toContain("## A 硬事实");
+    expect(first).toContain("现象：{一句话症状");
+    expect(first).toContain("Hard inequalities every run:");
     expect(first).toContain(`IMPORT path=${fs.realpathSync(stored)} bytes=${body.length} sha256=`);
     expect(first).not.toContain("ALPHA_LOG_LINE");
-    expect(first).not.toContain("现象：{一句话症状");
+    expect(first).not.toContain("不要改代码");
+    expect(first).not.toContain("[ 主技能 ]");
 
     const executed = await stack.orch.execute(created.task_id, { prompt: "请补一份 OTAM 日志" });
     expect(executed.accepted).toBe(true);

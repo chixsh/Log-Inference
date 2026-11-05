@@ -47,7 +47,7 @@ Large logs are not pasted into `description` or `prompt` (both stay at 10000 cha
 
 The orchestrator checks size (32 MiB per file, 64 MiB and 8 files per task), type (`.log`, `.txt`, or `.md`), and content (non-empty UTF-8 text, no NUL bytes) before it writes `workdir/imports/<name>`. The ACP prompt contains `IMPORT path=<absolute> bytes=<n> sha256=<hex>` only. The agent stream-reads that path and will not follow a symlink or `..` outside the task workdir.
 
-On create, a skill that ships `skills/<id>/PROMPT-TEMPLATE.md` with a 首轮 execute / execute-template fenced block gets that block as the first ACP prompt, with the task description folded in as a hypothesis entrance and IMPORT lines appended. Skills without that fence still send the description plus IMPORT lines. Follow-up execute still sends the caller's own `prompt` plus any new IMPORT lines. The V1 stub records the skill id and does not load or execute `SKILL.md`.
+On create, a skill that ships `skills/<id>/PROMPT-TEMPLATE.md` with a 首轮 execute / execute-template fence gets that file as the first ACP prompt: its description section plus the execute hard constraints, with the skill id, task description, and IMPORT lines injected. Skills without that file still send the description plus IMPORT lines. This path does not read `docs/Prompt-Templates.md`. Follow-up execute still sends the caller's own `prompt` plus any new IMPORT lines. The V1 stub records the skill id and does not load or execute `SKILL.md`.
 
 | `AGENT_FAST` | unset | Set to `1` to make the stub agent emit with almost no delay |
 
