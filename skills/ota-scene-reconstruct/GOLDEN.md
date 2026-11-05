@@ -1,8 +1,10 @@
 # Golden shape — ota-scene-reconstruct
 
-These three sample reports are **shape** expectations for a finished reconstruction. They are not an automated DLT engine, not a golden-file diff harness, and not a license to copy their sentences onto a new log. Binary logs stay outside git. Rule text stays in `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (DRAFT v1.2). On conflict, §7.2 overrides §7.1 which overrides earlier sections. The procedure that must produce this shape is `SKILL.md`.
+These three sample reports are **shape** expectations for a finished reconstruction. They are not an automated DLT engine, not a golden-file diff harness, and not a license to copy their sentences onto a new log. Binary logs stay outside git. Rule text stays in `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (DRAFT v1.2.1). On conflict, §7.2 overrides §7.1 which overrides earlier sections. The procedure that must produce this shape is `SKILL.md`.
 
 Reports written before v1.1 sometimes use draft deviation names from their own pressure-test notes. New runs use the ids §7.1 actually adopted (`D-ACCEPT-STALL`, `D-POLL-NOTIMEOUT`, `D-LOG-CONTRADICT`, `D-WAIT-BURST`, and R-GAP-13…18) and, as the latest override layer, the §7.2 ids (`D-APPROVAL-STALL`, `D-ROLLBACK-MASKED`, `D-STATE-MIX`, `D-DM-WAIT`, `D-FINISH-FAIL`, and R-GAP-19…27).
+
+From DRAFT v1.2.1 (§0.1), a **new run** writes `report.md`. When A has ≥1 timed hard fact and ≥2 actors, that file includes one mermaid `sequenceDiagram` after A and before B (actors taken from A only). When those conditions do not hold, the run writes the one-line skip `（无足够 A 硬事实时序，跳过 mermaid）` and no diagram. The three samples below predate that shape. A sample that has no diagram is not a regression fail.
 
 ## pv-093 — mute busy, Accept, progress 0
 

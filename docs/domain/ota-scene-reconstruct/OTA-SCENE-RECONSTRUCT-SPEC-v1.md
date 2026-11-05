@@ -2,7 +2,7 @@
 
 | 字段 | 值 |
 |------|-----|
-| 状态 | **DRAFT v1.2** · 系统软件架构师 |
+| 状态 | **DRAFT v1.2.1** · 系统软件架构师 |
 | 日期 | 2026-11-04 America/Ojinaga |
 | 用途 | 残缺日志下做**有界场景重建**；产出硬事实 / 推断 / 缺口，禁止装作无损还原 |
 | 站立约束 | 车云上下行格式不可改；IDC 协议不可改形态；外联经 OtaClient；模块间业务契约不 invent |
@@ -31,6 +31,19 @@
 | C 缺口 | 缺哪些最小观测；因此禁止了哪些结论 |
 | D 备选场景 | ≥1 个与残片相容的分叉（若有） |
 | E 天花板 | 本包对「FA 内 / 跨模块 / 整车」三档保真度 |
+
+### 0.1 交付物形态（report.md · 客户 t1051）
+
+| 项 | 约定 |
+|----|------|
+| 载体 | 每次重建的**最终结论**写入任务产物 **`report.md`**（Markdown）；用户通过既有 artifacts 单文件/zip 下载。不另开协议、不改 openapi |
+| 正文 | 必须含输出合同 A–E（标题字面 `## A 硬事实` … `## E 天花板`）；允许 A 前有质量/task 表等前言 |
+| 时序图 | **当且仅当** A 段存在 ≥1 条带时间戳/索引的硬事实、且能抽出 ≥2 个参与方时：在 **A 段之后、B 段之前**插入一个 fenced `mermaid` **`sequenceDiagram`**，把 A 中事件按时间序画成消息/激活。参与方名从 A 的模块/角色抽取（Cloud / OtaClient / Master / FA / CSM / IDC / ECU / Diag…），不得 invent A 未出现的参与方或调用 |
+| 跳过 | A 为空、盲样仅有质量/task 表而无时序事件、或仅单参与方无法成边： **不画图**，在 A 末（或本应插图处）一行注明 `（无足够 A 硬事实时序，跳过 mermaid）` |
+| 无序 | 同戳/无法定序的事件用 `Note over` 标「无序/同窗」，禁止为凑图假造先后 |
+| 禁止 | 不把 B/C/D/E 推断画进时序；不把客户措辞当消息；图与 A 列表必须一一可对上 |
+
+实现落点：**Skill 约束即可**（写 `report.md` 时遵守上表）。V1 已有 ARTIFACT/`report.md` 下载路径；Orchestrator/Web **不做** mermaid 后处理；openapi **不扩**。Stub 不执行 Skill 正文前，本条对真模型加载生效——与既有 A–E 约束同一档。
 
 ---
 
@@ -361,6 +374,7 @@ IDC 侧可见 Field：`UpdateModeSelected`（Setter/Notifier；`taskId`、`insta
 | V8 | 含 `return true` 且含 `format wrong` 的样本：结论写回滚，不写刷成（R-GAP-19） |
 | V9 | IDC installType 0 不单独支撑「未提交/未取消」（R-GAP-23） |
 | V10 | 重建文中无 lab 桩跳作为正常期望 |
+| V11 | `report.md` 为可下载最终结论；A 有时序硬事实则含 mermaid sequenceDiagram（参与方⊆A），否则有跳过注明（§0.1） |
 
 ---
 
@@ -371,5 +385,6 @@ IDC 侧可见 Field：`UpdateModeSelected`（Setter/Notifier；`taskId`、`insta
 | v1 | 首版：MSO、缺口闸门、偏离集、置信度短板规则、作业流 |
 | v1.1 | 三案压测并入：切任务/取消/等待/SW传输/审批跳变；D-ACCEPT-STALL 等；R-GAP-13…18；uptime/task总表/盲样MED；K维同源不计两份 |
 | v1.2 | feature-map zip 并入（§7.2）：七跳先验+三套状态值；H-REG/CHECK/PRECOND-CSM/FLASH-OK/METHOD-RET/ROLLBACK/ACT-FINISH；细化 CFG/SWXFER/APPROVAL(+IDC Field 注)/INSTALL/PROG/CANCEL；D-APPROVAL-STALL 等 5；R-GAP-19…27；排除 lab 桩 |
+| v1.2.1 | §0.1 交付物：`report.md` 可下载最终结论；有 A 硬事实时序则内嵌 mermaid `sequenceDiagram`（Skill-only；不动 openapi） |
 
 下版候选：FA/OTAM API 附录码表；与 Log-Inference evidence schema（V1.x/V2）对齐字段名；Skill `ota-scene-reconstruct` 与本 SoT 同步机制。

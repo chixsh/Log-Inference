@@ -1,6 +1,6 @@
 # OTA 有界场景重建（DRAFT 域材料）
 
-来源：系统软件架构师交接（2026-11-04）。状态：**DRAFT v1.2**（工作副本已含 §7.2 feature-map 补丁；§7.1 压测补丁仍在其下，冲突时 §7.2 覆盖 §7.1）。
+来源：系统软件架构师交接（2026-11-04）。状态：**DRAFT v1.2.1**（工作副本已含 §0.1 交付物 `report.md` + mermaid 时序图，以及 §7.2 feature-map 补丁；§7.1 压测补丁仍在其下，冲突时 §7.2 覆盖 §7.1）。
 
 ## SoT（客户拍板 2026-11-04）
 
@@ -12,8 +12,9 @@
 
 | 路径 | 说明 |
 |------|------|
-| `OTA-SCENE-RECONSTRUCT-SPEC-v1.md` | 核心规格副本 **DRAFT v1.2**：MSO / R-GAP（含 13–27）/ D-* / 置信度四维取 min；输出合同 A–E；§7.2 feature-map 补丁 |
+| `OTA-SCENE-RECONSTRUCT-SPEC-v1.md` | 核心规格副本 **DRAFT v1.2.1**：MSO / R-GAP（含 13–27）/ D-* / 置信度四维取 min；输出合同 A–E；§0.1 交付物 `report.md`（A 有时序硬事实则内嵌 mermaid `sequenceDiagram`）；§7.2 feature-map 补丁 |
 | `SPEC-v1.2-from-feature-map-delta.md` | v1.1→v1.2 差异单（客户 feature-map zip）。伴随文档，不是第二权威 |
+| `SPEC-v1.2.1-report-mermaid-delta.md` | v1.2→v1.2.1 差异单（`report.md` + mermaid · t1051）。伴随文档，不是第二权威 |
 | `samples/pv093/` | 禁言失败→progress0 重建报告（中+英证链） |
 | `samples/a19g/` | 60s 等待切任务卡住 |
 | `samples/blind1/` | 无问题描述盲样 + `dltparse.py`（二进制 DLT 无损 verbose） |

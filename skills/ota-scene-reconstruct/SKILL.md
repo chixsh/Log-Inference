@@ -4,7 +4,7 @@
 |-------|--------|
 | id | `ota-scene-reconstruct` |
 | Status | Runnable procedure for humans and a future agent. V1's stub agent records the id and does not execute this file. |
-| Rule source | `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (working copy of **DRAFT v1.2**) |
+| Rule source | `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (working copy of **DRAFT v1.2.1**) |
 | Customer SoT | `ota-docs/arch` (`/workspace/ota-docs/arch/OTA-SCENE-RECONSTRUCT-SPEC-v1.md`). If SoT and this copy differ, SoT wins; re-sync before treating this skill as current. |
 | On conflict inside the spec | **§7.2 overrides §7.1 which overrides** earlier sections. |
 
@@ -171,6 +171,8 @@ Hop ids to resolve MSO against: H-CLOUD, H-CFG→FA, H-INV, H-MANIFEST, H-PRECON
 
 ## Hard output contract
 
+Write the final conclusion to the task artifact **`report.md`** (Markdown). Download stays on the existing artifacts path (single file or zip). Do not open a new protocol, do not change openapi, and do not ask Orchestrator or Web to post-process mermaid. This skill writes the file.
+
 The report is incomplete if any of A–E is missing. Extra preamble is allowed and, when step 1-table applies, required **before** A. Write the five headings exactly:
 
 ```markdown
@@ -195,6 +197,10 @@ At least one scene compatible with the residue when R-GAP-10 applies, each with 
 Three rows: 模块内 / 跨模块 / 整车, each a single grade from §5.4. Blind mode: the case sentence in front of these rows is ≤ MED.
 ```
 
+**Sequence diagram (§0.1), after A and before B.** Insert it only when A has ≥1 hard fact with a timestamp or index **and** ≥2 actors can be taken from A. Then write exactly one fenced `mermaid` `sequenceDiagram` that orders those A events as messages or activations. Actor names come only from modules or roles that appear in A (Cloud / OtaClient / Master / FA / CSM / IDC / ECU / Diag…). Do not invent an actor or a call that A does not contain. Same-timestamp or otherwise unordered events use `Note over` marked 无序/同窗; do not invent order to fill the diagram. Do not draw B, C, D, or E into the diagram, and do not turn customer wording into messages. Every edge must correspond to an item in A.
+
+Otherwise — A empty, a blind sample that has only a quality or task table and no timed events, or a single actor so no edge is possible — do not draw a diagram. At the end of A, or where the diagram would have gone, write this one line and nothing else in its place: `（无足够 A 硬事实时序，跳过 mermaid）`.
+
 Then the step-7 next-package list. Do not add a sixth contract section that smuggles a HIGH conclusion the short-board forbids.
 
 ### Self-check before you finish (spec §7 and §7.1)
@@ -206,6 +212,7 @@ Then the step-7 next-package list. Do not add a sixth contract section that smug
 - V5 direction, if this is an A19-G-shaped task switch: stuck in vehicle-package transfer; cancel success ≠ IDLE.
 - V6: blind (无问题描述 / 无标题) → case conclusion ≤ MED and the task table is in the report.
 - V7: a fail-then-success pair is not graded HIGH off the success line.
+- V11 (§0.1): `report.md` is the downloadable final conclusion. If A has ≥1 timed hard fact and ≥2 actors, one mermaid `sequenceDiagram` sits after A and before B and its actors are a subset of A. Otherwise the skip line `（无足够 A 硬事实时序，跳过 mermaid）` is present and there is no empty diagram. B/C/D/E are not in the diagram.
 
 ## What this skill does not do
 
