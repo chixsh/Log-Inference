@@ -8,7 +8,9 @@
 | Customer SoT | `ota-docs/arch` (`/workspace/ota-docs/arch/OTA-SCENE-RECONSTRUCT-SPEC-v1.md`). If SoT and this copy differ, SoT wins; re-sync before treating this skill as current. |
 | On conflict inside the spec | **§7.1 overrides** earlier sections. |
 
-Index of rule ids: `skills/ota-scene-reconstruct/RULES-INDEX.md`. Shape of a finished report: `skills/ota-scene-reconstruct/GOLDEN.md`.
+Index of rule ids: `skills/ota-scene-reconstruct/RULES-INDEX.md`. Shape of a finished report: `skills/ota-scene-reconstruct/GOLDEN.md`. Description and first-round execute fill-ins: `skills/ota-scene-reconstruct/PROMPT-TEMPLATE.md`.
+
+V1 has no `/ota-scene-reconstruct` slash command. Create Task → Skill dropdown `ota-scene-reconstruct`, with a description and an optional log upload. The task page 继续执行 is the follow-up prompt and where further imports go. Large logs are IMPORT files, not pasted into description. The V1 stub still only records the skill id.
 
 ## When to use
 
