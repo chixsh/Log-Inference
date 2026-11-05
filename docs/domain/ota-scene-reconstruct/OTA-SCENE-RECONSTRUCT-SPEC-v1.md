@@ -2,10 +2,11 @@
 
 | 字段 | 值 |
 |------|-----|
-| 状态 | **DRAFT v1.1** · 系统软件架构师 |
+| 状态 | **DRAFT v1.2** · 系统软件架构师 |
 | 日期 | 2026-11-04 America/Ojinaga |
 | 用途 | 残缺日志下做**有界场景重建**；产出硬事实 / 推断 / 缺口，禁止装作无损还原 |
 | 站立约束 | 车云上下行格式不可改；IDC 协议不可改形态；外联经 OtaClient；模块间业务契约不 invent |
+| 先验来源 | v1.2 起：客户 feature-map zip（ota-flow 无桩产品路径；IDC 仅交互 Field），见 §7.2 |
 | 试点对照 | pv-093 禁言失败→progress 0（`RECONSTRUCT-pv093-mute-ccu-zh.md`） |
 
 ---
@@ -284,6 +285,83 @@ OtaClient ⇄ IDC/HMI（车机交互，协议锁）
 | V6 | 盲样：无标题时结论 ≤MED，且含 task 总表 |
 | V7 | 矛盾「cancel 失败/成功」双日志不得仅采信成功行升至 HIGH |
 
+## 7.2 feature-map 补丁（v1.2 · 并入主规格）
+
+来源：客户 zip（`OTA Documents Base/feature-map/`、`Documents/OTA/Spec/IDC/`）。差异单：`log-inference-handoff/SPEC-v1.2-from-feature-map-delta.md`。
+**排除**：一切 lab 桩（`/tmp/ota_lab_ecu_stub`、`OTA_LAB_CLOUD_BASE`、`OTA_LAB_PRECONDITION`、lab `POST /check|/install`、DMDiag 跳过、UDS `flag_` 置 1）——不进先验、不作 MSO 成员。站立约束不变；IDC 协议字段只引用不重定义。冲突时本节 > §7.1 > 正文，但不删除既有 H-*。
+
+### 7.2.1 正常先验轨迹（细化流 A/B）
+
+| 序 | 跳 | 正常期望（关键日志/状态） |
+|----|----|--------------------------|
+| 1 | 注册 | `CarRegister`→`/v50/vehicle/api/register` status 1000，secret/deviceId 非空；`****** 注册成功 *****`；内存 `OTAMASTER_CONFIGST`（KVS 此时**未**写 idlest） |
+| 2 | 配置（流 A） | `/client/config` 1000 + `下行数据解析成功`→`UpdatePartConfigJson`(0x1)→FA 写 `FWLIST_MANIFEST.json`；KVS `MasterState=otamaster_idlest`；`****** 开始OTA轮巡检查*****` |
+| 3 | 检查（流 B） | `CHECKNEWVERSION`→`/check`；新 taskId：`new task check result success,taskID:` + `****** 检查到新版本升级 ！！！*****:` → `CheckUpdateTask(Content).json`，`ApiDownload`，OtaClient→`OTAMASTER_SYNCINGST`；同 taskId：`****** 暂无新版本 ！！！*****:` |
+| 4 | 软件包下载 | `TransferVehiclePackage/TransferStart/TransferData/TransferExit`；FA：`TransferStep::kTransferComplete`→`kCheckPackageIntegrity`→（非分段）`kMergePackage`→`kCheckIntegrityAfterMerge`→（加密）解密→`TransferPackageToFirware all complete` + `Report download progress and state all completion after transfer data complete.`；活动态**仍为 3** |
+| 5 | 升级触发 | `CheckIfNeedNotifyDi(): notificationState: PROCESS`→`EnableApprovalRequiredAndWaitForTrueRes() begin`→`WaitForTrueRes() begin`；CSM `InstallTrigger`（`人机交互升级触发!`）→OtaClient `SWITCHINSTALL`→`OTAMASTER_INSTALLTRIGGER`；IDC Setter（installType=1）→提交→`SETUPDATEMODE`；`upgradeNow`→`调用ConditionCheckkStart`→kStart 准备→kStop 环境检查→`向Master发送DriverApproval(TURE)`→`WaitForTrueRes: receive approvalRequired is ok`→`SetMachineState(kProcessing)`（活动态 4） |
+| 6 | ECU 刷写 | `ProcessSwPackage, subTransferId:`→`ProcessSwPackage initiated in fa`→`WaitForCSMRecoveryComplate`/`IsUpgradeEnvReady`→`EcuPowerOn`（+20s）→`31 01 2103`→`22 2104`→`22 F189` FinalCheck；失败支 `ExecuteRollback`（`DomainControllerRollback`）；同步（串行：`Do nothing in <Serial> upgrade mode.`）→`ProcessStep::ProcessSwpkg return true` |
+| 7 | 激活/结束 | `UCMMASTER TURN TO ACTIVATING STATE`→`app->Activate begin`→`Activate is finished!`→kVehicleChecking→`Finalization of the Finish fa software package was successful`→`RolloutStep::ExecuteFinish wait_for`→活动态 0 `kIdle` |
+| × | 新任务抢占 | 检查以新 taskId 返回成功，且 OtaClient 在 SYNCINGST…INSTALLTRIGGER：旧任务 `Install_Task_Invalid` → `StateCancelCallback` |
+
+**三套状态值（读先验前必须标体系）**：活动态 `ucm_master_state.json currentState.uint8`（0 Idle/2 车辆包传输/3 软件包传输/4 Processing/5 Activating）；TransferStateType（Master→OtaClient，态 3 发 kTransferring，态 4 发 kUpdating=2）；OtaClient 状态（3=`OTAMASTER_CHECKST`）。CSM `campaign_state` 用活动态，`upgrade_state` 另一套。
+
+### 7.2.2 H-期望 / MSO 增补与细化
+
+| 跳变 | 类型 | MSO 要点 |
+|------|------|----------|
+| **H-REG** 注册 | ADD | 注册请求；status 1000；secret/deviceId 非空（空则对应「需要重新注册」日志）；`注册成功` 行。KVS idlest **不属于**本跳成功判据 |
+| **H-CFG→FA** | REFINE | 在 v1 基础上：1000 **且** `下行数据解析成功`；`UpdatePartConfigJson` 返回（超时/`获取FA服务失败` 为失败）；FA 侧 manifest 写出。`ApiConfigUpdate=kSuccessed` 不保证零件文件写成（`GE_OTC_001`） |
+| **H-CHECK** 检查更新 | ADD | 检查请求/返回码；新 taskId 双日志 + 任务文件 + `ApiDownload` 成功 + 非安装中。2001/3000/2003/3002/`kFileDownloadError` 各按其分支日志判，不互推 |
+| **H-SWXFER** | REFINE | 增加 FA 侧子步完成日志与**两句完成日志**；判「下载完成」需两句齐全。`私有协议文件存在可以下载` 不是完成判据。`package file key is empty` = 失败 |
+| **H-APPROVAL** | REFINE | 等待入口三行；确认判据 = `WaitForTrueRes: receive approvalRequired is ok`（或 `PROCESS Step EnableApprovalRequiredAndWaitForTrueRes false` = 拒/取消）；CSM 端 `DriverApproval(true,true)` 日志；活动态 3→4。CSM 五格（upgrade_state/campaign_state）按原表引用，`触发状态不满足`=`DriverApproval(false,false)` |
+| **H-PRECOND-CSM** | ADD | `调用ConditionCheckkStart`；`upgradeState_==kInstallTrigger`（否则 `当前不是升级触发状态,不处理ConditionCheck请求!`）；kStart 准备结果；kStop 环境检查结果。补 v1 H-PRECOND（Master→CSM 下发）的执行侧 |
+| **H-INSTALL** 刷写已开始 | REFINE | 保留 v1 定义（OTAM install Accept ∧ 总线/UDS Request）。Master/FA 侧等价证据：`ProcessSwPackage initiated in fa` **且** ≥1 条 `31 01 2103` 实际发送/应答证据。仅 `initiated` 无 UDS = D-SILENCE |
+| **H-FLASH-OK** ECU 版本校验通过 | ADD | `22 F189` FinalCheck 应答 **且** 无 `0X22F189 FinalCheck rsp version format wrong` **且** 无 `DomainControllerRollback`；最好再有目标 ECU F189 读值。版本格式规则 17 字符（下标 12='S'，13='.'） |
+| **H-METHOD-RET** 方法返回 | ADD | `ProcessStep::ProcessSwpkg return true` = FA future 完成并回 ready。**≠ 22F189 通过，≠ 未回滚**（任务 1016 回滚后仍有此行） |
+| **H-ROLLBACK** | ADD | `format wrong` → `CheckOneTeamAndRollback` → `ExecuteRollback`/`DomainControllerRollback` |
+| **H-ACT / H-FINISH** | ADD | 激活：`Activate is finished!`；Finish 成功：`Finalization of the Finish fa software package was successful` + `ExecuteFinish wait_for`。活动态回 0 本身**不是**成功（`ExecuteFinish failed` 亦回 0） |
+| **H-PROG** | REFINE | 分两层，不互推：内部层 = v1 `getUpdateProgress`；IDC 层 = `UpdateProgressResult` Notifier/Getter 的 `progress`(0–100) 与 `installResult`（-1 无/0 成功/1 失败回滚失败/2 失败回滚成功/3 升级中）。失败结果在整任务结束后才设 |
+| **H-CANCEL** | REFINE | 取消来源分三支，须标明：①云 2001（`处理云端2001错误码!!!`→`云端取消升级任务完成!!!`）②新 taskId 抢占（`Install_Task_Invalid`+`StateCancelCallback`）③IDC `installType=5`（`升级指令是取消升级`；Notifier 先 5、本地回 0 不再推送）。v1.1「返回成功≠已取消」仍生效 |
+
+**H-APPROVAL · IDC Field 对齐注（只引用，不改协议）**  
+IDC 侧可见 Field：`UpdateModeSelected`（Setter/Notifier；`taskId`、`installType` 1 立即 / 5 取消、`installTime` -1）、`SafeUpdateVerified`（`judgeState` 2 判断中 / 0 通过 / 1 不通过 / -1 不在判断；`conditions[].messageId`、`isSuccess`）、`UpdateProgressResult`、`PushNewVersionUpdate`（`isUpdate`、`upgradeMode`）。对齐关系：IDC Setter 写入只在 OtaClient `OTAMASTER_INSTALLTRIGGER` 生效（推断，标准无此名）；Setter 发出 ≠ ConditionCheck 通过 ≠ DriverApproval。条件不满足时 CCU 推送 `installType=0`（区别于取消后不推送的本地 0）。标准自相矛盾处（judgeState 结束值、isSuccess 失败值）按 R-GAP-11 原样引用。静默升级不推 IDC Field，缺 Field 不是异常。
+
+### 7.2.3 偏离增补
+
+| ID | 正常期望 | 异常观测 |
+|----|----------|----------|
+| D-APPROVAL-STALL | WaitForTrueRes 在确认后返回 | 停在 `WaitForTrueRes() begin`、活动态持续 3 |
+| D-ROLLBACK-MASKED | `return true` 对应校验通过 | 同任务内 `format wrong` / `DomainControllerRollback` 且 `return true` |
+| D-STATE-MIX | 状态数字注明体系 | 工单/报告把活动态、TransferState、OtaClient 态同数字混读 |
+| D-DM-WAIT | DMDiagInterfaceClient 及时发现 | `Waiting for find DMDiagInterfaceClient instance...` 持续（上限 30min） |
+| D-FINISH-FAIL | Finish 成功日志后回 Idle | `ExecuteFinish failed` 后回 0 |
+
+### 7.2.4 闸门增补
+
+| ID | 条件 | 允许 | 禁止 | 最高档 |
+|----|------|------|------|--------|
+| R-GAP-19 | 仅有 `ProcessSwpkg return true` | 「FA 方法完成、回 ready」 | 「22F189 通过 / ECU 已刷成 / 未回滚」 | HIGH（就绪）；N/A（刷成） |
+| R-GAP-20 | 活动态回 0、无 Finish 成功行 | 「活动已收尾」 | 「Finish 成功」 | HIGH（收尾）；N/A |
+| R-GAP-21 | TransferExit 返回 / FA state=0 | 「传输线程结束」 | 「已确认/已进入 Processing」 | HIGH |
+| R-GAP-22 | 仅 IDC Setter / 提交入队证据 | 「用户指令已发出/已写入」 | 「DriverApproval 已发 / 已开刷」 | MED |
+| R-GAP-23 | IDCUpdateMode installType=0（或 Getter 读到 0） | 列并发回写、取消后本地 0、条件不满足推 0 为备选 | 「从未提交 1」「取消未被接受」 | — |
+| R-GAP-24 | 状态数字未标体系 | 原样引用 | 跨体系同数同读 | — |
+| R-GAP-25 | IDC 侧超时显示（10s 无 judgeState=2、120s、三次 Getter 无果） | 「IDC 未在时限内收到」 | 当作 CCU `installResult`/失败码 | MED |
+| R-GAP-26 | 仅 `22 2104` OK | 「安装结果读回 OK」 | 「版本格式检查通过」 | — |
+| R-GAP-27 | 某接口 status 1000 | 该接口本义成功 | 跨接口推（注册 1000 ⇒ 配置成功等） | — |
+
+### 7.2.5 作业流补注
+
+步骤 3「套先验」改用 §7.2.1 七跳表；每条状态数字先标体系（R-GAP-24）。lab 包（出现 lab 桩标记/日志）须在 C 缺口注明「非产品路径」，其桩旁路跳不计为正常期望达成。
+
+### 7.2.6 验收增补
+
+| 项 | 标准 |
+|----|------|
+| V8 | 含 `return true` 且含 `format wrong` 的样本：结论写回滚，不写刷成（R-GAP-19） |
+| V9 | IDC installType 0 不单独支撑「未提交/未取消」（R-GAP-23） |
+| V10 | 重建文中无 lab 桩跳作为正常期望 |
+
 ---
 
 ## 8. 修订
@@ -292,5 +370,6 @@ OtaClient ⇄ IDC/HMI（车机交互，协议锁）
 |------|------|
 | v1 | 首版：MSO、缺口闸门、偏离集、置信度短板规则、作业流 |
 | v1.1 | 三案压测并入：切任务/取消/等待/SW传输/审批跳变；D-ACCEPT-STALL 等；R-GAP-13…18；uptime/task总表/盲样MED；K维同源不计两份 |
+| v1.2 | feature-map zip 并入（§7.2）：七跳先验+三套状态值；H-REG/CHECK/PRECOND-CSM/FLASH-OK/METHOD-RET/ROLLBACK/ACT-FINISH；细化 CFG/SWXFER/APPROVAL(+IDC Field 注)/INSTALL/PROG/CANCEL；D-APPROVAL-STALL 等 5；R-GAP-19…27；排除 lab 桩 |
 
 下版候选：FA/OTAM API 附录码表；与 Log-Inference evidence schema（V1.x/V2）对齐字段名；Skill `ota-scene-reconstruct` 与本 SoT 同步机制。

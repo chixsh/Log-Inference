@@ -4,9 +4,9 @@
 |-------|--------|
 | id | `ota-scene-reconstruct` |
 | Status | Runnable procedure for humans and a future agent. V1's stub agent records the id and does not execute this file. |
-| Rule source | `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (working copy of **DRAFT v1.1**) |
+| Rule source | `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (working copy of **DRAFT v1.2**) |
 | Customer SoT | `ota-docs/arch` (`/workspace/ota-docs/arch/OTA-SCENE-RECONSTRUCT-SPEC-v1.md`). If SoT and this copy differ, SoT wins; re-sync before treating this skill as current. |
-| On conflict inside the spec | **§7.1 overrides** earlier sections. |
+| On conflict inside the spec | **§7.2 overrides §7.1 which overrides** earlier sections. |
 
 Index of rule ids: `skills/ota-scene-reconstruct/RULES-INDEX.md`. Shape of a finished report: `skills/ota-scene-reconstruct/GOLDEN.md`. First ACP prompt: `skills/ota-scene-reconstruct/PROMPT-TEMPLATE.md` (Orchestrator create reads the 首轮 execute fence; callers do not paste it).
 
@@ -61,10 +61,10 @@ Mirror of spec §6 with the §7.1 pressure-test patches. Do the steps in order. 
 1c. Classify restarts **separately**: whole ECU (uptime reset), grouped multi-process (uptime continuous, several pids change together), single-process exit. Do not mix these into one "reboot".
 2. **Align task id and time window.** A lead-in before the customer window is allowed when it is how you find a D-PAIR whose effect shows up inside the window. Say that the lead-in is outside the reported window.
 3. **Lay the prior trajectory** and mark the hops you expected. Flow A: Cloud config → OtaClient (shallow forward) → FA. Flow B: FA inventory → OtaClient→Cloud → upgrade info → OtaClient manifest → Master → CSM preconditions (DriverApproval) → mute / session → install → progress → terminal. Also mark v1.1 hops when the residue touches them: H-SWITCH, H-CANCEL, H-WAIT60, H-SWXFER, H-APPROVAL. Extension is by cloud-delivered config, not by changing the protocol.
-4. **Pull the deviation set** against that trajectory. Use only ids from the lists below (v1 and v1.1). A deviation locates and classifies; it is not itself a root-cause label.
+4. **Pull the deviation set** against that trajectory. Use only ids from the lists below (v1 and v1.1) and the §7.2 ids in `RULES-INDEX.md`. A deviation locates and classifies; it is not itself a root-cause label.
 4b. If this package contains **≥1 success** of the same flow, do a **line-by-line breakpoint diff** against the failure. That diff is the strongest **C** source (§7.1).
 5. **For each candidate assertion:**
-   - Look up MSO for its hop (§2.3, plus §7.1 hop rows). Public fields G1–G5 first for any cross-module claim: task/campaign id, wall-clock window plus timezone basis, process liveness and boot/uptime, current hop name, call→return pair or an explicit timeout.
+   - Look up MSO for its hop (§2.3, plus §7.1 and §7.2 hop rows). Public fields G1–G5 first for any cross-module claim: task/campaign id, wall-clock window plus timezone basis, process liveness and boot/uptime, current hop name, call→return pair or an explicit timeout.
    - MSO complete → **A 硬事实**, with timestamp or index. Quote protocol fields whose meaning is unknown; do not invent the meaning (R-GAP-11).
    - Any MSO member missing → the claim does not enter A. Apply the matching **R-GAP-***. Score **E / X / C / K** and set the grade to the minimum (§5). Every inference must point at ≥1 hard-fact time. It cannot launch from "what usually happens".
    - P0 logs are the modules of **the hops this assertion uses**, not "always FA" (§7.1 on §2.4). A task-switch case has P0 = OTAM + Master.
@@ -117,7 +117,7 @@ Do not publish a percentage as the precision. A household feel such as "about 85
 
 ## Gates (R-GAP) and deviations (D-*)
 
-Full wording is in the spec. §7.1 rows are in force. Apply every gate whose condition holds. Do not invent a new id in the report (a missing id is a spec gap, recorded under C, not a private rule).
+Full wording is in the spec. §7.1 and §7.2 rows are in force; on conflict §7.2 overrides §7.1. Apply every gate whose condition holds. Do not invent a new id in the report (a missing id is a spec gap, recorded under C, not a private rule).
 
 ### R-GAP-01 … R-GAP-12 (§3)
 
@@ -167,7 +167,7 @@ Full wording is in the spec. §7.1 rows are in force. Apply every gate whose con
 | D-LOG-CONTRADICT | Same function prints failure, then "success"; do not trust the success line alone |
 | D-WAIT-BURST | Events pile up during a wait, then dequeue together and change the path |
 
-Hop ids to resolve MSO against: H-CLOUD, H-CFG→FA, H-INV, H-MANIFEST, H-PRECOND, H-MUTE, H-SESS, H-INSTALL, H-PROG, H-END, H-BUS-ALIVE, H-VEH (§2.3); H-SWITCH, H-CANCEL, H-WAIT60, H-SWXFER, H-APPROVAL (§7.1). Section letters in `RULES-INDEX.md`.
+Hop ids to resolve MSO against: H-CLOUD, H-CFG→FA, H-INV, H-MANIFEST, H-PRECOND, H-MUTE, H-SESS, H-INSTALL, H-PROG, H-END, H-BUS-ALIVE, H-VEH (§2.3); H-SWITCH, H-CANCEL, H-WAIT60, H-SWXFER, H-APPROVAL (§7.1); H-REG, H-CHECK, H-PRECOND-CSM, H-FLASH-OK, H-METHOD-RET, H-ROLLBACK, H-ACT, H-FINISH (§7.2). Section letters in `RULES-INDEX.md`.
 
 ## Hard output contract
 

@@ -1,6 +1,6 @@
 # OTA 有界场景重建（DRAFT 域材料）
 
-来源：系统软件架构师交接（2026-11-04）。状态：**DRAFT v1.1**（工作副本已含 §7.1 压测补丁）。
+来源：系统软件架构师交接（2026-11-04）。状态：**DRAFT v1.2**（工作副本已含 §7.2 feature-map 补丁；§7.1 压测补丁仍在其下，冲突时 §7.2 覆盖 §7.1）。
 
 ## SoT（客户拍板 2026-11-04）
 
@@ -12,7 +12,8 @@
 
 | 路径 | 说明 |
 |------|------|
-| `OTA-SCENE-RECONSTRUCT-SPEC-v1.md` | 核心规格副本 **DRAFT v1.1**：MSO / R-GAP（含 13–18）/ D-* / 置信度四维取 min；输出合同 A–E |
+| `OTA-SCENE-RECONSTRUCT-SPEC-v1.md` | 核心规格副本 **DRAFT v1.2**：MSO / R-GAP（含 13–27）/ D-* / 置信度四维取 min；输出合同 A–E；§7.2 feature-map 补丁 |
+| `SPEC-v1.2-from-feature-map-delta.md` | v1.1→v1.2 差异单（客户 feature-map zip）。伴随文档，不是第二权威 |
 | `samples/pv093/` | 禁言失败→progress0 重建报告（中+英证链） |
 | `samples/a19g/` | 60s 等待切任务卡住 |
 | `samples/blind1/` | 无问题描述盲样 + `dltparse.py`（二进制 DLT 无损 verbose） |
@@ -21,7 +22,7 @@
 
 ## 在 V1 里选用
 
-创建任务时选择 skill `ota-scene-reconstruct`（Web 创建页的 Skill 下拉，或 `POST /api/v1/tasks` 的 `skill` 字段）：create task → skill=`ota-scene-reconstruct`。问题描述不是硬输入；没有缺陷正文时，在必填的 `description` 里写明无问题描述，Skill 进入盲样模式（整案结论最高 MED）。日志用导入，不贴进描述，执行提示里的 `IMPORT path=<绝对路径> bytes=<n> sha256=<hex>` 才是观测入口。作业正文在 `skills/ota-scene-reconstruct/`（`SKILL.md` 照做规格 §6 与 §7.1，`GOLDEN.md` 指向本目录三份样例的形状）。Create 时 Orchestrator 只读 `skills/ota-scene-reconstruct/PROMPT-TEMPLATE.md`（描述段 + 首轮 execute 硬约束），注入 skill id、description（假设入口）和 IMPORT 行，拼出第一条 ACP prompt。不使用 `docs/Prompt-Templates.md`。Web 预填不是主路径。V1 Agent 仍是 stub，只记录所选 id，不会加载或执行 Skill 正文。
+创建任务时选择 skill `ota-scene-reconstruct`（Web 创建页的 Skill 下拉，或 `POST /api/v1/tasks` 的 `skill` 字段）：create task → skill=`ota-scene-reconstruct`。问题描述不是硬输入；没有缺陷正文时，在必填的 `description` 里写明无问题描述，Skill 进入盲样模式（整案结论最高 MED）。日志用导入，不贴进描述，执行提示里的 `IMPORT path=<绝对路径> bytes=<n> sha256=<hex>` 才是观测入口。作业正文在 `skills/ota-scene-reconstruct/`（`SKILL.md` 照做规格 §6，最新覆盖层为 §7.2（§7.2 覆盖 §7.1），`GOLDEN.md` 指向本目录三份样例的形状）。Create 时 Orchestrator 只读 `skills/ota-scene-reconstruct/PROMPT-TEMPLATE.md`（描述段 + 首轮 execute 硬约束），注入 skill id、description（假设入口）和 IMPORT 行，拼出第一条 ACP prompt。不使用 `docs/Prompt-Templates.md`。Web 预填不是主路径。V1 Agent 仍是 stub，只记录所选 id，不会加载或执行 Skill 正文。
 
 ## 与 V1 产品边界
 
