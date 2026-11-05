@@ -1,6 +1,6 @@
 # ota-scene-reconstruct — 提示词模板（给 Log-Inference 落地）
 
-SoT：`ota-docs/arch` SPEC DRAFT v1.2.1。仓内工作副本：`skills/ota-scene-reconstruct/`。  
+SoT：`ota-docs/arch` SPEC DRAFT v1.2.2。仓内工作副本：`skills/ota-scene-reconstruct/`。  
 本文件是 **本技能自己的** description 段和首轮 execute 硬约束。Orchestrator 在 Create 时只读本文件，把 skill id、任务 description、IMPORT 行注入这两段，拼成一条 ACP `prompt`。不读取、不套用 `docs/Prompt-Templates.md`（那是 pstack 模板，与本技能无关）。本文件不是规格正文。
 
 ## V1 正确用法（不是 slash 命令）
@@ -60,7 +60,7 @@ taskId / campaign：{可见则填；不可见写「日志内未见」}
 ## 首轮 execute 提示词模板（Create 时由 Orchestrator 用作 ACP prompt 主干）
 
 ```text
-Load and follow skills/ota-scene-reconstruct/SKILL.md (spec working copy DRAFT v1.2.1; SoT remains ota-docs/arch). §7.2 overrides §7.1 which overrides earlier sections.
+Load and follow skills/ota-scene-reconstruct/SKILL.md (spec working copy DRAFT v1.2.2; SoT remains ota-docs/arch). §7.2 overrides §7.1 which overrides earlier sections.
 
 Inputs:
 - Task description is a hypothesis entrance only (R-GAP-15). Do not put customer wording into A until aligned to log state names.
@@ -82,6 +82,7 @@ Output exactly:
 ## E 天花板
 Then the next-package list. Write report.md (and keep claims inside evidence).
 write report.md; if A has timed facts → mermaid sequenceDiagram after A before B.
+mermaid Note over: 1 or 2 actors only; cover main-timeline A facts; no bare #; diagram must parse.
 ```
 
 ## 落地

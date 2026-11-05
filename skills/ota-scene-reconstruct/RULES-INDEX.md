@@ -1,13 +1,13 @@
 # Rule index — ota-scene-reconstruct
 
-Map only. Normative text is `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (DRAFT v1.2.1). On conflict, §7.2 overrides §7.1 which overrides earlier sections. Procedure: `SKILL.md`.
+Map only. Normative text is `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (DRAFT v1.2.2). On conflict, §7.2 overrides §7.1 which overrides earlier sections. Procedure: `SKILL.md`.
 
 ## Procedure and output
 
 | Topic | SPEC |
 |-------|------|
 | Goals, non-goals, A–E output contract | §0 |
-| Deliverable `report.md` and mermaid `sequenceDiagram` (§0.1) | §0.1 |
+| Deliverable `report.md` and mermaid `sequenceDiagram` (§0.1; v1.2.2 hard syntax: `Note over` 1 or 2 actors, main-timeline A coverage, no bare `#`, diagram must parse) | §0.1 |
 | Topology and prior flows A/B | §1; v1.2 seven-hop prior in §7.2 |
 | MSO definition | §2.1 |
 | Public fields G1–G5 | §2.2 |
@@ -25,8 +25,8 @@ Map only. Normative text is `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONST
 | Steps 0, 1-table, 1b, 1c, 4b | §7.1 |
 | Acceptance V1–V4 | §7 |
 | Acceptance V5–V7 | §7.1 |
-| Acceptance V8–V11 (`report.md` + mermaid or skip line) | §7.2, §0.1 |
-| Revision record (v1, v1.1, v1.2, v1.2.1) | §8 |
+| Acceptance V8–V11 (`report.md` + parseable mermaid or skip line; v1.2.2: `Note over` ≤2 actors, main-timeline A coverage) | §7.2, §0.1 |
+| Revision record (v1, v1.1, v1.2, v1.2.1, v1.2.2) | §8 |
 
 ## Hops
 

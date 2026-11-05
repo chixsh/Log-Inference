@@ -4,7 +4,7 @@
 |-------|--------|
 | id | `ota-scene-reconstruct` |
 | Status | Runnable procedure for humans and a future agent. V1's stub agent records the id and does not execute this file. |
-| Rule source | `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (working copy of **DRAFT v1.2.1**) |
+| Rule source | `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (working copy of **DRAFT v1.2.2**) |
 | Customer SoT | `ota-docs/arch` (`/workspace/ota-docs/arch/OTA-SCENE-RECONSTRUCT-SPEC-v1.md`). If SoT and this copy differ, SoT wins; re-sync before treating this skill as current. |
 | On conflict inside the spec | **§7.2 overrides §7.1 which overrides** earlier sections. |
 
@@ -199,6 +199,17 @@ Three rows: 模块内 / 跨模块 / 整车, each a single grade from §5.4. Blin
 
 **Sequence diagram (§0.1), after A and before B.** Insert it only when A has ≥1 hard fact with a timestamp or index **and** ≥2 actors can be taken from A. Then write exactly one fenced `mermaid` `sequenceDiagram` that orders those A events as messages or activations. Actor names come only from modules or roles that appear in A (Cloud / OtaClient / Master / FA / CSM / IDC / ECU / Diag…). Do not invent an actor or a call that A does not contain. Same-timestamp or otherwise unordered events use `Note over` marked 无序/同窗; do not invent order to fill the diagram. Do not draw B, C, D, or E into the diagram, and do not turn customer wording into messages. Every edge must correspond to an item in A.
 
+**Coverage (§0.1).** 一张图应覆盖 **本重建主时间线上、与结论相关的全部 A 时序事件**（可压缩措辞，不可只挑 1 条「代表」）。无关历史对照段可省略，但须在图前一行注明省略了哪些 A 编号. One diagram covers every timed A fact on the main timeline that the conclusion depends on. Compress wording; do not pick a single representative fact. If you omit historical-contrast A items, one line before the fence names the omitted A ids.
+
+**Hard syntax (§0.1, DRAFT v1.2.2).** 生成的 fence **必须是可解析的 mermaid `sequenceDiagram`**. 画坏图 = 未交 V11. An unparseable fence misses V11.
+
+| Rule | Requirement (verbatim §0.1) |
+|------|------------------------------|
+| `Note over` actor count | **只能 1 个或 2 个** / **exactly 1 or 2 actors**. `Note over A,B:` 合法 / legal. `Note over A,B,C:` **非法** / illegal (mermaid.js: `Expecting 'TXT', got ','`). ≥3 角色同窗：拆成多条 `Note over`（两端或单角色），或只标首尾两端. Three or more actors in the same window: split into multiple `Note over` lines (the two endpoints, or one actor), or note only the two endpoints. |
+| Message text | 时间戳里的 `:`、中文标点、`/`、`×`、`–` 允许出现在 **冒号分隔符之后的整段文本**；不要在参与方名里塞这些字符. Those characters may appear in the text after the colon separator. Do not put them in actor names. |
+| No bare `#` | 消息/Note 正文 **禁止裸 `#`**（mermaid 会当行注释吃掉后半句）；需要井号时改写或去掉. No bare `#` in message or Note text. Rewrite or drop the hash. |
+| participant | 用稳定短名（`OtaClient`/`UCM`/`FA`/`CSM`…）；`participant X as Y` 可选；不得 invent A 未出现的名. Stable short names. Do not invent a name absent from A. |
+
 Otherwise — A empty, a blind sample that has only a quality or task table and no timed events, or a single actor so no edge is possible — do not draw a diagram. At the end of A, or where the diagram would have gone, write this one line and nothing else in its place: `（无足够 A 硬事实时序，跳过 mermaid）`.
 
 Then the step-7 next-package list. Do not add a sixth contract section that smuggles a HIGH conclusion the short-board forbids.
@@ -212,7 +223,7 @@ Then the step-7 next-package list. Do not add a sixth contract section that smug
 - V5 direction, if this is an A19-G-shaped task switch: stuck in vehicle-package transfer; cancel success ≠ IDLE.
 - V6: blind (无问题描述 / 无标题) → case conclusion ≤ MED and the task table is in the report.
 - V7: a fail-then-success pair is not graded HIGH off the success line.
-- V11 (§0.1): `report.md` is the downloadable final conclusion. If A has ≥1 timed hard fact and ≥2 actors, one mermaid `sequenceDiagram` sits after A and before B and its actors are a subset of A. Otherwise the skip line `（无足够 A 硬事实时序，跳过 mermaid）` is present and there is no empty diagram. B/C/D/E are not in the diagram.
+- V11 (§0.1): `report.md` is the downloadable final conclusion. If A has ≥1 timed hard fact and ≥2 actors, one **parseable** mermaid `sequenceDiagram` sits after A and before B, its actors are a subset of A, it covers the main-timeline A facts (omitted historical-contrast A ids named on the line before the fence), and there is no bare `#` in message or Note text. Self-check: 每个 `Note over` 逗号分隔的参与方 ≤2 / every `Note over` has ≤2 comma-separated actors; the diagram must be parseable; exactly one fenced mermaid block. `Note over` with 3 or more actors (for example `Note over UCM,CSM,OtaClient:`) fails V11. Otherwise the skip line `（无足够 A 硬事实时序，跳过 mermaid）` is present and there is no empty diagram. B/C/D/E are not in the diagram.
 
 ## What this skill does not do
 

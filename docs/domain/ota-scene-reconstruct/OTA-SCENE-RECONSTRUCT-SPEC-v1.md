@@ -2,7 +2,7 @@
 
 | 字段 | 值 |
 |------|-----|
-| 状态 | **DRAFT v1.2.1** · 系统软件架构师 |
+| 状态 | **DRAFT v1.2.2** · 系统软件架构师 |
 | 日期 | 2026-11-04 America/Ojinaga |
 | 用途 | 残缺日志下做**有界场景重建**；产出硬事实 / 推断 / 缺口，禁止装作无损还原 |
 | 站立约束 | 车云上下行格式不可改；IDC 协议不可改形态；外联经 OtaClient；模块间业务契约不 invent |
@@ -42,6 +42,18 @@
 | 跳过 | A 为空、盲样仅有质量/task 表而无时序事件、或仅单参与方无法成边： **不画图**，在 A 末（或本应插图处）一行注明 `（无足够 A 硬事实时序，跳过 mermaid）` |
 | 无序 | 同戳/无法定序的事件用 `Note over` 标「无序/同窗」，禁止为凑图假造先后 |
 | 禁止 | 不把 B/C/D/E 推断画进时序；不把客户措辞当消息；图与 A 列表必须一一可对上 |
+| 覆盖 | 一张图应覆盖 **本重建主时间线上、与结论相关的全部 A 时序事件**（可压缩措辞，不可只挑 1 条「代表」）。无关历史对照段可省略，但须在图前一行注明省略了哪些 A 编号 |
+| 语法 | 生成的 fence **必须是可解析的 mermaid `sequenceDiagram`**（见下表硬语法）。画坏图 = 未交 V11 |
+
+**mermaid 硬语法（Skill 必守；客户 2026-11-04 复现炸图）**
+
+| 规则 | 要求 |
+|------|------|
+| `Note over` 参与方数 | **只能 1 个或 2 个**。`Note over A,B:` 合法；`Note over A,B,C:` **非法**（mermaid.js：`Expecting 'TXT', got ','`）。≥3 角色同窗：拆成多条 `Note over`（两端或单角色），或只标首尾两端 |
+| 消息文本 | 时间戳里的 `:`、中文标点、`/`、`×`、`–` 允许出现在 **冒号分隔符之后的整段文本**；不要在参与方名里塞这些字符 |
+| 禁注释陷阱 | 消息/Note 正文 **禁止裸 `#`**（mermaid 会当行注释吃掉后半句）；需要井号时改写或去掉 |
+| participant | 用稳定短名（`OtaClient`/`UCM`/`FA`/`CSM`…）；`participant X as Y` 可选；不得 invent A 未出现的名 |
+| 自检 | 写完 fence 后心里过一遍：每个 `Note over` 逗号分隔的参与方 ≤2；整图只有一个 ` ```mermaid ` 块 |
 
 实现落点：**Skill 约束即可**（写 `report.md` 时遵守上表）。V1 已有 ARTIFACT/`report.md` 下载路径；Orchestrator/Web **不做** mermaid 后处理；openapi **不扩**。Stub 不执行 Skill 正文前，本条对真模型加载生效——与既有 A–E 约束同一档。
 
@@ -374,7 +386,7 @@ IDC 侧可见 Field：`UpdateModeSelected`（Setter/Notifier；`taskId`、`insta
 | V8 | 含 `return true` 且含 `format wrong` 的样本：结论写回滚，不写刷成（R-GAP-19） |
 | V9 | IDC installType 0 不单独支撑「未提交/未取消」（R-GAP-23） |
 | V10 | 重建文中无 lab 桩跳作为正常期望 |
-| V11 | `report.md` 为可下载最终结论；A 有时序硬事实则含 mermaid sequenceDiagram（参与方⊆A），否则有跳过注明（§0.1） |
+| V11 | `report.md` 为可下载最终结论；A 有时序硬事实则含 **可解析** mermaid sequenceDiagram（参与方⊆A；`Note over` ≤2 角色；主时间线 A 覆盖），否则有跳过注明（§0.1） |
 
 ---
 
@@ -386,5 +398,6 @@ IDC 侧可见 Field：`UpdateModeSelected`（Setter/Notifier；`taskId`、`insta
 | v1.1 | 三案压测并入：切任务/取消/等待/SW传输/审批跳变；D-ACCEPT-STALL 等；R-GAP-13…18；uptime/task总表/盲样MED；K维同源不计两份 |
 | v1.2 | feature-map zip 并入（§7.2）：七跳先验+三套状态值；H-REG/CHECK/PRECOND-CSM/FLASH-OK/METHOD-RET/ROLLBACK/ACT-FINISH；细化 CFG/SWXFER/APPROVAL(+IDC Field 注)/INSTALL/PROG/CANCEL；D-APPROVAL-STALL 等 5；R-GAP-19…27；排除 lab 桩 |
 | v1.2.1 | §0.1 交付物：`report.md` 可下载最终结论；有 A 硬事实时序则内嵌 mermaid `sequenceDiagram`（Skill-only；不动 openapi） |
+| v1.2.2 | §0.1 mermaid 硬语法：`Note over` 仅 1–2 参与方；主时间线 A 全覆盖；禁止裸 `#`；V11 要求可解析 |
 
 下版候选：FA/OTAM API 附录码表；与 Log-Inference evidence schema（V1.x/V2）对齐字段名；Skill `ota-scene-reconstruct` 与本 SoT 同步机制。
