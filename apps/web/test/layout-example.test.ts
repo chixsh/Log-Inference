@@ -82,14 +82,27 @@ describe("hand-reflow of the same 8766 report", () => {
     expect(appendix).toContain("└─ D4 等待积压出队打乱切任务顺序                   LOW");
   });
 
-  it("uses one plain-language H1 and places the key diagram before 依据", () => {
+  it("uses one plain-language H1, short meta, and one diagram sentence", () => {
     const h1s = preview.split("\n").filter((line) => line.startsWith("# "));
     expect(h1s).toEqual([
       "# 新任务切到车上之后，主控接受了取消，但直到日志结束都没有回到空闲。 · HIGH",
     ]);
-    expect(beforeAppendix).toContain(
-      "新任务 …8766 进入 VEHICLEPACKAGE_TRANSFERRING 后 cancel 被接受，UCM 至日志结束未回 IDLE，OTAC 持续 Waitting TransferState Idle / Current Transferring · HIGH",
-    );
+    const side = preview.split("<!--APPENDIX-END-->")[1];
+    const longVerdict =
+      "新任务 …8766 进入 VEHICLEPACKAGE_TRANSFERRING 后 cancel 被接受，UCM 至日志结束未回 IDLE，OTAC 持续 Waitting TransferState Idle / Current Transferring · HIGH";
+    expect(beforeAppendix).not.toContain(longVerdict);
+    expect(side).toContain(longVerdict);
+    expect(side).toContain("R-GAP-15");
+    expect(side).toContain("16299");
+    expect(side).toContain("档位说明：HIGH 只覆盖本句的 UCM 未回 IDLE");
+    expect(beforeAppendix).toContain("| taskId / 战役 | …8766，同一次任务的第四段 |");
+    expect(beforeAppendix).toContain("| 时间窗 + 时区依据 | 2026-10-06 14:32–14:50（UTC+8） |");
+    expect(beforeAppendix).toContain("| 模式 | 有题 |");
+    expect(beforeAppendix).toContain("| 包内模块 | 车端客户端、主控、刷写、座舱 |");
+    const lead = beforeAppendix.split("### 要点时序图")[1].split("```mermaid")[0].trim();
+    expect(lead.split("\n").filter((line) => line.trim())).toEqual([
+      "这次是切到新任务后开始传车辆包，取消被接受，然后一直没有回到空闲。",
+    ]);
     const order = ["### 结论", "### 关键时间线", "### 要点时序图", "### 依据", "### 还不确定", "### 下一步"];
     let pos = -1;
     for (const heading of order) {
@@ -102,16 +115,24 @@ describe("hand-reflow of the same 8766 report", () => {
     expect(prose).not.toContain("H-CANCEL");
     expect(prose).not.toContain("D-ACCEPT");
     expect(prose).not.toContain("VEHICLEPACKAGE_TRANSFERRING");
+    expect(prose).not.toContain("这里不另写");
+    expect(prose).not.toContain("DoCancel");
     expect(prose).not.toContain("participant IDC");
     expect(prose).not.toContain("participant CSM");
     expect(preview.indexOf("## 追溯")).toBeGreaterThan(preview.indexOf("<!--APPENDIX-END-->"));
+    expect(preview.indexOf("## 旁注")).toBeGreaterThan(preview.indexOf("<!--APPENDIX-END-->"));
     expect(preview.startsWith("> 人工版式示例")).toBe(true);
   });
 
-  it("keeps key-diagram messages a strict subset with the same direction and meaning", () => {
+  it("maps each plain label to one existing full-diagram event", () => {
     const full = edges(fenceBody(appendix, "### 时序（完整）"));
     const key = edges(fenceBody(beforeAppendix, "### 要点时序图"));
-    expect(key.length).toBeGreaterThan(0);
+    const table = preview.split("## 追溯")[1];
+    const rows = table
+      .split("\n")
+      .filter((line) => line.startsWith("| ") && !line.includes("---") && !line.includes("图上的话"))
+      .map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim()));
+    expect(rows).toHaveLength(key.length);
     expect(key.length).toBeLessThan(full.length);
     const fullParticipants = new Set(
       fenceBody(appendix, "### 时序（完整）")
@@ -123,22 +144,27 @@ describe("hand-reflow of the same 8766 report", () => {
       .split("\n")
       .filter((line) => line.trim().startsWith("participant "))
       .map((line) => line.trim().split(/\s+/)[1]);
-    expect(new Set(keyParticipants).size).toBe(keyParticipants.length);
     for (const name of keyParticipants) expect(fullParticipants.has(name)).toBe(true);
-    const used = new Set<number>();
-    for (const line of key) {
-      const hit = full.findIndex((source, index) => {
-        if (used.has(index)) return false;
-        const keyArrow = line.includes("Note over ") ? "Note over " : line.includes("-->>") ? "-->>" : "->>";
-        if (!source.includes(keyArrow)) return false;
-        const keyText = line.split(":").slice(1).join(":").trim();
-        const sourceText = source.split(":").slice(1).join(":").trim();
-        return sourceText.endsWith(keyText) && source.startsWith(line.slice(0, line.indexOf(":")));
-      });
+    const used: number[] = [];
+    for (const [index, row] of rows.entries()) {
+      const [, label, evidence, direction, quoted] = row;
+      expect(evidence).toMatch(/^A\d+$/);
+      expect(key[index].startsWith(direction + ":")).toBe(true);
+      expect(key[index].slice(direction.length + 1).trim()).toBe(label);
+      const sourceLine = quoted.replace(/^`|`$/g, "");
+      const hit = full.indexOf(sourceLine);
       expect(hit).toBeGreaterThanOrEqual(0);
-      used.add(hit);
+      expect(sourceLine.startsWith(direction + ":")).toBe(true);
+      expect(hit).toBeGreaterThan(used.at(-1) ?? -1);
+      used.push(hit);
+      if (sourceLine.includes("DoCancel success")) {
+        expect(label).not.toMatch(/整单|整个任务|取消完成|取消已完成/);
+        expect(direction.startsWith("Note over")).toBe(false);
+      }
+      if (direction.startsWith("Note over")) {
+        expect(key[index].startsWith("Note over ")).toBe(true);
+        expect(key[index].includes("->>")).toBe(false);
+      }
     }
-    const order = [...used];
-    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 });

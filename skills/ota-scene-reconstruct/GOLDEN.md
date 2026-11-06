@@ -7,9 +7,9 @@ Reports written before v1.1 sometimes use draft deviation names from their own p
 A **new run** writes `report.md` with the business sections first and the technical appendix after them. Normative placement is DRAFT v1.2.4 §0.1 in `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (byte copy of the architect file). `report-v1.2.4-layout-skeleton.md` is a placeholder template, not a real report. Do not paste another log's sentences onto this one.
 
 - The first heading is `# <verdict> · HIGH|MED|LOW`. Blind mode may put the quality table and the campaign/task table before that H1, and the whole-case grade stays ≤ MED (R-GAP-18).
-- A meta table follows the H1 (`taskId / 战役`, `时间窗 + 时区依据`, `模式`, `包内模块`).
-- `## 正文` then `### 结论`, `### 关键时间线`, optional `### 要点时序图`, `### 依据`, `### 还不确定`, `### 下一步`, in that order, in plain language. Those five prose subsections do not contain `R-GAP`, `H-`, `D-`, or `E/X/C/K`, and they do not raise a grade. The H1 is the only `#` heading.
-- Optional `### 要点时序图` immediately after the key timeline: at most one shorter `sequenceDiagram`. Participants may equal the coverage set. Messages and observations are a strict subset. A short label does not change sender, receiver, direction, order, or meaning. Dropping an intermediate does not create a new direct call. A same-window note stays a note. If the shorter diagram would be a copy of the full chart, omit it. `autonumber` is optional.
+- A meta table follows the H1. The four key names stay `taskId / 战役`, `时间窗 + 时区依据`, `模式`, `包内模块`, and each value is short. Rule ids, raw counts, the long technical verdict, and the grade-ceiling explanation sit in an appendix side note.
+- `## 正文` then `### 结论`, `### 关键时间线`, optional `### 要点时序图`, `### 依据`, `### 还不确定`, `### 下一步`, in that order, in plain language. Those five prose subsections do not contain `R-GAP`, `H-`, `D-`, or `E/X/C/K`, and they do not raise a grade. The H1 is the only `#` heading. `### 结论` and `### 依据` do not repeat one sentence, and they do not narrate the writing process. `(A#)` pointers are allowed.
+- Optional `### 要点时序图` immediately after the key timeline: one business sentence, then at most one shorter `sequenceDiagram`. Participants may equal the coverage set. Messages and observations are a semantic subset. A plain label may translate the full-diagram text when the A number, endpoints, direction, order, and meaning stay the same. A local success is not the whole task finishing. An end-state note stays a note. Dropping an intermediate does not create a new direct call. A same-window note stays a note. The label map lives in the appendix. If the shorter diagram would be a copy of the full chart, omit it. `autonumber` is optional.
 - `## 附录`, then the literal `##` headings: `## 路径（期望 vs 观测）` with one path diff or the skip line `（无足够跳变对照，跳过 path diff）`; `## A 硬事实` through `## E 天花板`; `## 下一包`. Do not demote those headings to `###`.
 - `### 时序（完整）` after the A list and before `## B 推断`: one coverage `sequenceDiagram`, or the skip line `（无足够 A 硬事实时序，跳过 mermaid）`. That diagram still covers the main-timeline A facts. Name omitted historical A ids before the fence.
 
@@ -23,7 +23,8 @@ From DRAFT v1.2.2 (§0.1 hard syntax), that diagram must parse and must cover th
 
 **Fail / regression against the presentation layout** (do not copy these):
 
-- A key-action diagram that repeats the coverage diagram unchanged, or a short label that changes sender, receiver, direction, order, or meaning.
+- A key-action diagram that repeats the coverage diagram unchanged, or a short label that changes sender, receiver, direction, order, or meaning. A `DoCancel success` line labeled as the whole task having finished cancelling is the same fail.
+- A meta cell that holds a rule id, a raw count, or the long technical verdict, or a key-diagram lead that explains participants and the writing process instead of one business sentence.
 - A key-action arrow between two participants that the coverage diagram only connects through an omitted intermediate.
 - A same-window `Note over` rewritten as ordered arrows.
 - Business subsections that contain `R-GAP`, `H-`, `D-`, or `E/X/C/K`, or that state a higher grade than the H1.

@@ -1,59 +1,50 @@
-> 人工版式示例，基于同一问题报告，不是 Agent 或 Skill 重生成。原文是同目录 `a19g-8766-original.md`。附录从 `## 路径（期望 vs 观测）` 起与原文逐字相同，只把完整图标题改成 `### 时序（完整）`。`docs/domain/ota-scene-reconstruct/report-v1.2.4-layout-skeleton.md` 是占位模板，不是这份报告。
+> 人工版式示例，基于同一问题报告，不是 Agent 或 Skill 重生成。原文是同目录 `a19g-8766-original.md`。附录保留块与原文逐字相同，只把完整图标题改成 `### 时序（完整）`。占位模板不是这份报告。
 
 # 新任务切到车上之后，主控接受了取消，但直到日志结束都没有回到空闲。 · HIGH
 
 | 字段 | 值 |
 |------|-----|
-| taskId / 战役 | 同 strategyId `1705115458810228738` 四段：`…8770`（E1）→ `…8771`（E2）→ `…8772`（E3）→ `…8766`（E4 卡住）。不跨战役混算。 |
-| 时间窗 + 时区依据 | 日志覆盖 2026-10-06 14:32:48.009–14:50:12.419；unix `1791268367` 与墙钟对齐为 UTC+8；时长/细顺序用 uptime 762.549–1806.712。客户现象对齐 E4（14:44:01.814 起）。 |
-| 模式 | 有题（A19-G / GACCCU-2402；工单只作假设入口，R-GAP-15） |
-| 包内模块 | OTDA pid 2523（OTAM/OSM/UIA/VCC/VROT/IDC…）、UCMM pid 1905（ST/VPM/VDA…）、FAS pid 1881、CSM pid 1878；单文件 UTF-8 verbose DLT 16299 条 + JSON 续行 1336 |
-
-> 档位说明：HIGH 只覆盖本句的 UCM 未回 IDLE（E 天花板「模块内」）。跨模块归因与整车见 E。
-
-> 原结论句（保留范围，不再作为标题）：新任务 …8766 进入 VEHICLEPACKAGE_TRANSFERRING 后 cancel 被接受，UCM 至日志结束未回 IDLE，OTAC 持续 Waitting TransferState Idle / Current Transferring · HIGH
+| taskId / 战役 | …8766，同一次任务的第四段 |
+| 时间窗 + 时区依据 | 2026-10-06 14:32–14:50（UTC+8） |
+| 模式 | 有题 |
+| 包内模块 | 车端客户端、主控、刷写、座舱 |
 
 ## 正文
 
 ### 结论
 
-新任务切过来之后，车上的主控接受了取消，但直到这份日志写完都没有回到空闲。车上的客户端一直在等它空闲。
-
-这件事里比较有把握的，只是主控没有回到空闲。为什么回不去，以及车上其他部分和整车，把握都更低。范围写在上面的档位说明里，这里不另写一条标题。
+比较有把握的，只是主控没有回到空闲（A4）。原因、车上其他部分和整车，把握都更低。
 
 ### 关键时间线
 
-- 14:45 左右，车端切到这个新任务。
-- 几秒后开始传车辆包，取消随即被接受。
-- 之后大约五分钟，主控一直停在传输中，没有回到空闲。
-- 同一次日志里，更早两次取消之后主控回到了空闲；那两次传的是软件包，不是这一次的车辆包。
-
-更细的时刻和原句在附录 A。
+- 14:45 左右，车端切到这个新任务（A2）。
+- 几秒后开始传车辆包，取消被接受（A3）。
+- 之后直到日志结束，主控一直停在传输中（A4）。
+- 更早两次取消之后主控回到了空闲，那两次传的是软件包（A6）。
 
 ### 要点时序图
 
-这一幅只留完整图里已经有的几步。参与方是完整图的一部分。每条消息只去掉了时刻，发送方、接收方、方向和原句都没改。两条观察仍是 Note，没有改成箭头，也没有排成新的确定先后。序号只是阅读顺序，不是证据编号。对照表在文末。
+这次是切到新任务后开始传车辆包，取消被接受，然后一直没有回到空闲。
 
 ```mermaid
 sequenceDiagram
-    autonumber
     participant OtaClient
     participant UCM
     participant FA
-    OtaClient->>OtaClient: 旧 task ...8772 新 task ...8766
-    OtaClient->>UCM: TransferVehiclePackage begin
-    UCM-->>OtaClient: TURN TO VEHICLEPACKAGE_TRANSFERRING TransferState 1
-    OtaClient->>UCM: StateCancelCallback
-    UCM->>FA: Cancel
-    FA-->>UCM: DoCancel success
-    UCM-->>OtaClient: SetDisableCampaign Success 调用Cancel成功
-    Note over OtaClient,UCM: 14:45:07.255 起 Waitting Idle / Current Transferring x306
-    Note over UCM: Getter 活动态 2 至 14:50:12 无 TURN TO IDLE
+    OtaClient->>OtaClient: 切到新任务 …8766
+    OtaClient->>UCM: 开始传车辆包
+    UCM-->>OtaClient: 进入车辆包传输
+    OtaClient->>UCM: 发出取消
+    UCM->>FA: 取消转到刷写
+    FA-->>UCM: 刷写这一步返回成功
+    UCM-->>OtaClient: 主控回复这次取消已接受
+    Note over OtaClient,UCM: 仍在等空闲，当前还是传输中
+    Note over UCM: 直到记录结束都没有回到空闲
 ```
 
 ### 依据
 
-日志里看得到取消已经被接受，也看得到主控直到记录结束都没有回到空闲。同一次日志里另有两次取消，之后确实回到了空闲，但发生在传软件包的时候。所以这次一直停着的是车辆包传输，不是那两次软件包传输。
+更早两次取消发生在传软件包的时候，主控随后回到了空闲（A6）。这一次停住的是车辆包传输（A3、A4）。
 
 ### 还不确定
 
@@ -221,18 +212,35 @@ E4 cancel 打在 VP 传输态
 5. **复现** 让 cancel 落在 `TURN TO VEHICLEPACKAGE_TRANSFERRING` 之后、`SOFTWAREPACKAGE_TRANSFERRING` 之前（本包 E1/E2 的 VP→SWP 约 1.11s；E4 窗口 0.18s 已卡住）
 <!--APPENDIX-END-->
 
-## 追溯（评审用，不放在要点图旁边）
+## 旁注
 
-| 阅读序号 | 要点图上的边 | 证据 | 完整图中的原句 |
-| --- | --- | --- | --- |
-| 1 | OtaClient 自消息：旧 task ...8772 新 task ...8766 | A2 | `OtaClient->>OtaClient: 14:45:05.171 旧 task ...8772 新 task ...8766` |
-| 2 | OtaClient→UCM：TransferVehiclePackage begin | A3 | `OtaClient->>UCM: 14:45:06.954 TransferVehiclePackage begin` |
-| 3 | UCM→OtaClient：TURN TO VEHICLEPACKAGE_TRANSFERRING TransferState 1 | A3 | `UCM-->>OtaClient: 14:45:07.073 TURN TO VEHICLEPACKAGE_TRANSFERRING TransferState 1` |
-| 4 | OtaClient→UCM：StateCancelCallback | A3 | `OtaClient->>UCM: 14:45:07.253 StateCancelCallback` |
-| 5 | UCM→FA：Cancel | A3 | `UCM->>FA: 14:45:07.253 Cancel` |
-| 6 | FA→UCM：DoCancel success | A3 | `FA-->>UCM: 14:45:07.253 DoCancel success` |
-| 7 | UCM→OtaClient：SetDisableCampaign Success 调用Cancel成功 | A3 | `UCM-->>OtaClient: 14:45:07.255 SetDisableCampaign Success 调用Cancel成功` |
-| Note | Waitting Idle / Current Transferring x306 | A4 | `Note over OtaClient,UCM: A4 14:45:07.255 起 Waitting Idle / Current Transferring x306` |
-| Note | Getter 活动态 2 至 14:50:12 无 TURN TO IDLE | A4 | `Note over UCM: A4 Getter 活动态 2 至 14:50:12 无 TURN TO IDLE` |
+正文的四个键名还在，值改短了。规则编号、统计串、原技术结论和档位解释放在这里，不放在第一屏。上面的保留块不含这段。
 
-只留在完整图里的已有边：A1 的 sleep 自消息、IDC 与 OtaClient 的 Note、检查到新版本的自消息、OTAC_0282 的 Note、idlest 到 syncingst 的自消息、A2 的 Idle Note、UCM 到 CSM 的活动态通知、OSM 切到 downloadst 的 Note、had be canceled 回包、A5 的两条 Note。没有新的参与方或调用。
+| 字段 | 值 |
+|------|-----|
+| taskId / 战役 | 同 strategyId `1705115458810228738` 四段：`…8770`（E1）→ `…8771`（E2）→ `…8772`（E3）→ `…8766`（E4 卡住）。不跨战役混算。 |
+| 时间窗 + 时区依据 | 日志覆盖 2026-10-06 14:32:48.009–14:50:12.419；unix `1791268367` 与墙钟对齐为 UTC+8；时长/细顺序用 uptime 762.549–1806.712。客户现象对齐 E4（14:44:01.814 起）。 |
+| 模式 | 有题（A19-G / GACCCU-2402；工单只作假设入口，R-GAP-15） |
+| 包内模块 | OTDA pid 2523（OTAM/OSM/UIA/VCC/VROT/IDC…）、UCMM pid 1905（ST/VPM/VDA…）、FAS pid 1881、CSM pid 1878；单文件 UTF-8 verbose DLT 16299 条 + JSON 续行 1336 |
+
+> 档位说明：HIGH 只覆盖本句的 UCM 未回 IDLE（E 天花板「模块内」）。跨模块归因与整车见 E。
+
+> 原结论句：新任务 …8766 进入 VEHICLEPACKAGE_TRANSFERRING 后 cancel 被接受，UCM 至日志结束未回 IDLE，OTAC 持续 Waitting TransferState Idle / Current Transferring · HIGH
+
+## 追溯
+
+要点图上的每句话都对应完整图里已经有的一条。端点、方向和先后跟那一条一样。白话不是新事实。`刷写这一步返回成功` 只是刷写侧那一次返回，不是整单取消已经完成。两条结束状态仍是 Note，不是新的调用，也不是原因。同一次日志里同时窗、没有先后的事件没有被改成箭头。没有省掉中间节点后另画一条直连。
+
+| 序 | 图上的话 | 证据 | 方向 | 完整图原句 |
+| --- | --- | --- | --- | --- |
+| 1 | 切到新任务 …8766 | A2 | OtaClient->>OtaClient | `OtaClient->>OtaClient: 14:45:05.171 旧 task ...8772 新 task ...8766` |
+| 2 | 开始传车辆包 | A3 | OtaClient->>UCM | `OtaClient->>UCM: 14:45:06.954 TransferVehiclePackage begin` |
+| 3 | 进入车辆包传输 | A3 | UCM-->>OtaClient | `UCM-->>OtaClient: 14:45:07.073 TURN TO VEHICLEPACKAGE_TRANSFERRING TransferState 1` |
+| 4 | 发出取消 | A3 | OtaClient->>UCM | `OtaClient->>UCM: 14:45:07.253 StateCancelCallback` |
+| 5 | 取消转到刷写 | A3 | UCM->>FA | `UCM->>FA: 14:45:07.253 Cancel` |
+| 6 | 刷写这一步返回成功 | A3 | FA-->>UCM | `FA-->>UCM: 14:45:07.253 DoCancel success` |
+| 7 | 主控回复这次取消已接受 | A3 | UCM-->>OtaClient | `UCM-->>OtaClient: 14:45:07.255 SetDisableCampaign Success 调用Cancel成功` |
+| 8 | 仍在等空闲，当前还是传输中 | A4 | Note over OtaClient,UCM | `Note over OtaClient,UCM: A4 14:45:07.255 起 Waitting Idle / Current Transferring x306` |
+| 9 | 直到记录结束都没有回到空闲 | A4 | Note over UCM | `Note over UCM: A4 Getter 活动态 2 至 14:50:12 无 TURN TO IDLE` |
+
+只留在完整图里的已有边：A1 的 sleep 自消息、IDC 与 OtaClient 的 Note、检查到新版本的自消息、OTAC_0282 的 Note、idlest 到 syncingst 的自消息、A2 的 Idle Note、UCM 到 CSM 的活动态通知、OSM 切到 downloadst 的 Note、had be canceled 回包、A5 的两条 Note。

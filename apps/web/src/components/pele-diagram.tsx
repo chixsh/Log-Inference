@@ -19,6 +19,7 @@ function PeleDrawing({ source, large }: { source: string; large: boolean }) {
   const [opened, setOpened] = useState(false);
   const [height, setHeight] = useState(large ? 880 : 420);
   const visible = large ? opened && shown : shown;
+  const collapsed = large && !opened;
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -72,10 +73,15 @@ function PeleDrawing({ source, large }: { source: string; large: boolean }) {
               <span>{height}px</span>
             </label>
           ) : (
-            <span>完整图默认收起。展开后的高度可调，不停留在 420px。</span>
+            <span data-testid="diagram-collapsed-hint">
+              {failed
+                ? "完整时序画不出来。展开后可以阅读完整原文。"
+                : "完整图默认收起。展开后的高度可调，不停留在 420px。"}
+            </span>
           )}
         </div>
       ) : null}
+      <div data-testid={large ? "diagram-collapsible" : undefined} hidden={collapsed}>
       <iframe
         ref={frameRef}
         title={large ? "完整时序" : "Diagram"}
@@ -87,12 +93,14 @@ function PeleDrawing({ source, large }: { source: string; large: boolean }) {
         className={`w-full rounded-lg border border-line bg-[#070d18] ${visible ? "" : "hidden"}`}
       />
       {failed ? <DiagramSource source={source} note={failed} /> : null}
-      {!failed && large && !opened ? (
-        <DiagramSource source={source} note="完整时序已收起。展开后可把图拉高，围栏原文仍在下面。" />
-      ) : null}
       {!failed && !large && !shown ? <DiagramSource source={source} note="Drawing diagram with Pele… the original source stays visible." /> : null}
       {!failed && large && opened && !shown ? (
         <DiagramSource source={source} note="Drawing diagram with Pele… the original source stays visible." />
+      ) : null}
+      {large && !opened && !failed ? (
+        <pre data-testid="diagram-collapsed-source" className="hidden">
+          {source}
+        </pre>
       ) : null}
       {shown ? (
         <details className="rounded-lg border border-line bg-[#070d18] px-3 py-2 text-xs text-muted">
@@ -100,6 +108,7 @@ function PeleDrawing({ source, large }: { source: string; large: boolean }) {
           <pre className="mt-2 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-5 text-[#d5deea]">{source}</pre>
         </details>
       ) : null}
+      </div>
     </figure>
   );
 }
