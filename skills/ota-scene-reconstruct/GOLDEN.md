@@ -1,19 +1,34 @@
 # Golden shape — ota-scene-reconstruct
 
-These three sample reports are **shape** expectations for a finished reconstruction. They are not an automated DLT engine, not a golden-file diff harness, and not a license to copy their sentences onto a new log. Binary logs stay outside git. Rule text stays in `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (DRAFT v1.2.2). On conflict, §7.2 overrides §7.1 which overrides earlier sections. The procedure that must produce this shape is `SKILL.md`.
+The show-me skeleton is the shape a **new run** must match. The three older sample reports remain shape notes for evidence handling. They are not an automated DLT engine, not a golden-file diff harness, and not a license to copy their sentences onto a new log. Binary logs stay outside git. Rule text stays in `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (DRAFT v1.2.3). On conflict, §7.2 overrides §7.1 which overrides earlier sections. The procedure that must produce this shape is `SKILL.md`.
 
 Reports written before v1.1 sometimes use draft deviation names from their own pressure-test notes. New runs use the ids §7.1 actually adopted (`D-ACCEPT-STALL`, `D-POLL-NOTIMEOUT`, `D-LOG-CONTRADICT`, `D-WAIT-BURST`, and R-GAP-13…18) and, as the latest override layer, the §7.2 ids (`D-APPROVAL-STALL`, `D-ROLLBACK-MASKED`, `D-STATE-MIX`, `D-DM-WAIT`, `D-FINISH-FAIL`, and R-GAP-19…27).
 
-From DRAFT v1.2.1 (§0.1), a **new run** writes `report.md`. When A has ≥1 timed hard fact and ≥2 actors, that file includes one mermaid `sequenceDiagram` after A and before B (actors taken from A only). When those conditions do not hold, the run writes the one-line skip `（无足够 A 硬事实时序，跳过 mermaid）` and no diagram. The three samples below predate that shape. A sample that has no diagram is not a regression fail.
+From DRAFT v1.2.3 (§0.1 show-me), a **new run** writes `report.md` in the shape of `docs/domain/ota-scene-reconstruct/samples/pv093/report-show-me-skeleton-pv093.md` (pv-093, Chinese, shortened). Match that skeleton. Do not paste its sentences onto another log.
+
+- The first heading is `# <verdict> · HIGH|MED|LOW`. Blind mode may put the quality table and the campaign/task table before that H1, and the whole-case grade stays ≤ MED (R-GAP-18).
+- A meta table follows the H1 (`taskId / 战役`, `时间窗 + 时区依据`, `模式`, `包内模块`).
+- Literal `## 路径（期望 vs 观测）`, then one path diff. Leading space = expected and observed in A; `-` = expected but not achieved; `+` = a deviation A actually observed, with a D-* id. If A cannot assert a hop deviation, the section is only the skip line `（无足够跳变对照，跳过 path diff）` and there is no diff fence.
+- Literal `## A 硬事实` through `## E 天花板`. Optional stuck call-tree inside A. `### 时序` at the end of A holds one mermaid `sequenceDiagram`, or the skip line `（无足够 A 硬事实时序，跳过 mermaid）`. Optional fork tree under D. Then `## 下一包`.
+
+The three narrative samples below may predate this layout (and the v1.2.1 diagram). A historical sample with no leading `#` verdict, no path-diff section, or no diagram is not a regression fail. New runs follow the skeleton.
+
+From DRAFT v1.2.1 (§0.1), reconstructions write `report.md`. When A has ≥1 timed hard fact and ≥2 actors, that file includes one mermaid `sequenceDiagram` after A and before B (actors taken from A only). When those conditions do not hold, the run writes the one-line skip `（无足够 A 硬事实时序，跳过 mermaid）` and no diagram. v1.2.3 places that same diagram under `### 时序` at the end of A.
 
 From DRAFT v1.2.2 (§0.1 hard syntax), that diagram must parse and must cover the main-timeline A facts. Good shape uses `Note over A,B:` (exactly one or two actors), for example `Note over UCM,CSM: 无序/同窗`. A three-actor `Note over` is a **fail / regression against V11**: `Note over UCM,CSM,OtaClient:` is illegal (`Expecting 'TXT', got ','`). Same-window actors beyond two are split into multiple Notes, or the note names only the two endpoints. A bare `#` in message or Note text is the same fail.
+
+**Fail / regression against V12** (do not copy these):
+
+- No leading `#` verdict. The first heading is not `# <verdict> · HIGH|MED|LOW`. A blind quality table or task table may precede that H1; it does not replace it.
+- An empty diff fence when the skip line is required. If A cannot assert a hop deviation, write `（无足够跳变对照，跳过 path diff）` and do not open a ` ```diff ` block.
+- A `+` line that invents a hop A does not contain. Space lines and `+` lines must correspond to A. An unobserved hop is a `-` line, or it is omitted.
 
 ## pv-093 — mute busy, Accept, progress 0
 
 - Chinese narrative: `docs/domain/ota-scene-reconstruct/samples/pv093/RECONSTRUCT-pv093-mute-ccu-zh.md`
 - English evidence trail: `docs/domain/ota-scene-reconstruct/samples/pv093/RECONSTRUCT-pv093-mute-ccu.md`
 
-Headings predate the literal `A 硬事实` … `E 天花板` titles (一句话 / 硬事实 / 推断 / 缺口 / 备选 / 天花板, and the English HARD FACTS / INFERRED / UNKNOWN / ceiling). The shape to match:
+Headings predate the literal `A 硬事实` … `E 天花板` titles (一句话 / 硬事实 / 推断 / 缺口 / 备选 / 天花板, and the English HARD FACTS / INFERRED / UNKNOWN / ceiling) and predate the show-me layout. Evidence those files still show:
 
 - Timestamped hard facts with indexes, including a pre-window `callback in` without `out`.
 - Inferences that separate a HIGH stall from a MED mechanism.
@@ -27,7 +42,7 @@ Direction the skill must stay compatible with (spec V3), not a transcript to reu
 
 `docs/domain/ota-scene-reconstruct/samples/a19g/RECONSTRUCT-a19g-task-switch-zh.md`
 
-Closest shape to the contract:
+Evidence this file still shows (layout predates show-me):
 
 - Observation-quality table, then a task-segment table, then **A 硬事实**, **B 推断** (E/X/C/K and min), **C 缺口**, **D 备选场景**, **E 天花板** (模块内 / 跨模块 / 整车), then a next-package list whose P0 is OTAM + Master.
 - In-file success contrast (cancel that did return to IDLE) used as **C**, not as proof that every cancel returns to IDLE.
