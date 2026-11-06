@@ -20,6 +20,10 @@ describe("model provider layer", () => {
     const second = layer.inject("task-2", "qwen2.5-coder-32b", "2026-11-02T00:02:00.000Z");
     expect(second.modelId).toBe("qwen2.5-coder-32b");
     expect(layer.calls).toHaveLength(2);
+
+    layer.release("task-1");
+    expect(() => layer.inject("task-1", "qwen3-32b-instruct", "2026-11-02T00:03:00.000Z")).not.toThrow();
+    expect(layer.calls).toHaveLength(3);
   });
 
   it("rejects an unknown model before recording an injection", () => {

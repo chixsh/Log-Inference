@@ -2,8 +2,8 @@
 
 | 字段 | 值 |
 |------|-----|
-| 状态 | **DRAFT v1.2.2** · 系统软件架构师 |
-| 日期 | 2026-11-04 America/Ojinaga |
+| 状态 | **DRAFT v1.2.3** · 系统软件架构师 |
+| 日期 | 2026-11-05 America/Ojinaga |
 | 用途 | 残缺日志下做**有界场景重建**；产出硬事实 / 推断 / 缺口，禁止装作无损还原 |
 | 站立约束 | 车云上下行格式不可改；IDC 协议不可改形态；外联经 OtaClient；模块间业务契约不 invent |
 | 先验来源 | v1.2 起：客户 feature-map zip（ota-flow 无桩产品路径；IDC 仅交互 Field），见 §7.2 |
@@ -32,14 +32,47 @@
 | D 备选场景 | ≥1 个与残片相容的分叉（若有） |
 | E 天花板 | 本包对「FA 内 / 跨模块 / 整车」三档保真度 |
 
-### 0.1 交付物形态（report.md · 客户 t1051）
+### 0.1 交付物形态（report.md · 客户 t1051；v1.2.3 起 show-me 版式）
+
+v1.2.3 起，`report.md` 采用 show-me 版式（参照 `humanlayer/skills` 的 `plugins/show-me/skills/show-me`）：一句结论打头，每个可视块紧挨它所支撑的那一行短文。A–E 认识论合同与 mermaid 硬语法**不变**。
+
+**show-me 原则（本 SPEC 版）**
+
+1. **先给结论**：首行 `# <一句话结论> · <HIGH|MED|LOW>`（盲样可先放 0 号前置表）；不写长前言。档按 §5 短板取，不得高于该句所涉范围的 §5.4 天花板；盲样整案 ≤ MED（R-GAP-18）。
+2. **图贴着话**：每个可视块前只放 1–2 句导语，导语说它证明什么；不写与图重复的整段散文。
+3. **最小视图**：只选能说明问题的最小视图；可选视图（stuck call-tree、fork tree）不强求每次都出。mermaid 的出图条件仍按下表「时序图」行，**满足即必出**。
+4. **载体不变**：只交 **`report.md`**（Markdown）；不出配套 HTML（除非客户日后另提）。下载路径不变；openapi / Orchestrator 不扩。
+5. **可视词汇**（只许以下 fenced 块）：
+   - **path diff**（` ```diff `）：期望跳变树对照本包观测。行首空格 = 期望且 A 中观测到；`-` = 期望但 A 中未观测到 / 未达成；`+` = A 中观测到的偏离（附 D-* ID）。跳变名用 SPEC hop 短名（H-*）或日志函数名。**禁止**把未观测的跳变写成空格行或 `+` 行。
+   - **stuck call-tree**（` ```text `，可选）：A 有明确钉住点（D-PAIR / D-ACCEPT-STALL / D-APPROVAL-STALL 等）时，画进程/跳变栈与卡住帧；每个节点须能对上 A 编号。
+   - **mermaid `sequenceDiagram`**：v1.2.2 硬语法全部保留（见下表）。
+   - **fork tree**（` ```text `，可选）：D 备选场景的浅树（≤2 层）；D 段标题与内容仍必交，各分叉档 ≤ MED（R-GAP-10）。
+6. **禁止**：invent A 中没有的参与方或调用；把 B/C/D/E 画进 mermaid 或 path diff 的 `+` 行；与可视块重复的大段散文。
+
+**report.md 骨架（标为「字面」的标题必须一字不差）**
+
+| 序 | 块 | 约定 |
+|----|----|------|
+| 0 | 盲样前置（仅盲样） | 质量表 + campaign/task 总表可放在 `#` 结论**之前**（R-GAP-18 / V6） |
+| 1 | `# <一句话结论> · <HIGH\|MED\|LOW>` | 全文唯一 H1；档位词只许 HIGH/MED/LOW（§5.1） |
+| 2 | 元信息表 | 紧随 H1，至少四行：`taskId / 战役`、`时间窗 + 时区依据`、`模式`（有题 / 盲样）、`包内模块` |
+| 3 | `## 路径（期望 vs 观测）`（字面） | ≤2 句导语 + 一个 ` ```diff `。A 中**无法断言任何跳变偏离**（如 A 为空）时，只写一行 `（无足够跳变对照，跳过 path diff）`，不留空 diff 块 |
+| 4 | `## A 硬事实`（字面） | 可选：先放 stuck call-tree；再列编号硬事实，每条带时间戳/索引，不用推断动词 |
+| 4a | `### 时序`（A 内小节，不是新合同段） | 放在 A 末尾、`## B 推断` 之前，按下表「时序图」「跳过」规则出 mermaid 或跳过行 |
+| 5 | `## B 推断`（字面） | 规则 ID + 证据指针（A 编号）+ 档 |
+| 6 | `## C 缺口`（字面） | 缺哪些最小观测；因此禁止了哪些结论 |
+| 7 | `## D 备选场景`（字面） | 可选 fork tree + 各分叉一句；未排他则保留 |
+| 8 | `## E 天花板`（字面） | FA 内 / 跨模块 / 整车三档 |
+| 9 | `## 下一包` | §6 步骤 7 的补齐清单，按 §2.4 优先级 |
+
+**沿用 v1.2.1 / v1.2.2 的时序图约定**
 
 | 项 | 约定 |
 |----|------|
 | 载体 | 每次重建的**最终结论**写入任务产物 **`report.md`**（Markdown）；用户通过既有 artifacts 单文件/zip 下载。不另开协议、不改 openapi |
-| 正文 | 必须含输出合同 A–E（标题字面 `## A 硬事实` … `## E 天花板`）；允许 A 前有质量/task 表等前言 |
-| 时序图 | **当且仅当** A 段存在 ≥1 条带时间戳/索引的硬事实、且能抽出 ≥2 个参与方时：在 **A 段之后、B 段之前**插入一个 fenced `mermaid` **`sequenceDiagram`**，把 A 中事件按时间序画成消息/激活。参与方名从 A 的模块/角色抽取（Cloud / OtaClient / Master / FA / CSM / IDC / ECU / Diag…），不得 invent A 未出现的参与方或调用 |
-| 跳过 | A 为空、盲样仅有质量/task 表而无时序事件、或仅单参与方无法成边： **不画图**，在 A 末（或本应插图处）一行注明 `（无足够 A 硬事实时序，跳过 mermaid）` |
+| 正文 | 必须含输出合同 A–E（标题字面 `## A 硬事实` … `## E 天花板`）；A 前为上表 0–3 号块（结论、元信息、路径），不再放其他长前言 |
+| 时序图 | **当且仅当** A 段存在 ≥1 条带时间戳/索引的硬事实、且能抽出 ≥2 个参与方时：在 **A 段之后、B 段之前**（即 `### 时序`）插入一个 fenced `mermaid` **`sequenceDiagram`**，把 A 中事件按时间序画成消息/激活。参与方名从 A 的模块/角色抽取（Cloud / OtaClient / Master / FA / CSM / IDC / ECU / Diag…），不得 invent A 未出现的参与方或调用 |
+| 跳过 | A 为空、盲样仅有质量/task 表而无时序事件、或仅单参与方无法成边： **不画图**，在 `### 时序` 下（或本应插图处）一行注明 `（无足够 A 硬事实时序，跳过 mermaid）` |
 | 无序 | 同戳/无法定序的事件用 `Note over` 标「无序/同窗」，禁止为凑图假造先后 |
 | 禁止 | 不把 B/C/D/E 推断画进时序；不把客户措辞当消息；图与 A 列表必须一一可对上 |
 | 覆盖 | 一张图应覆盖 **本重建主时间线上、与结论相关的全部 A 时序事件**（可压缩措辞，不可只挑 1 条「代表」）。无关历史对照段可省略，但须在图前一行注明省略了哪些 A 编号 |
@@ -55,7 +88,7 @@
 | participant | 用稳定短名（`OtaClient`/`UCM`/`FA`/`CSM`…）；`participant X as Y` 可选；不得 invent A 未出现的名 |
 | 自检 | 写完 fence 后心里过一遍：每个 `Note over` 逗号分隔的参与方 ≤2；整图只有一个 ` ```mermaid ` 块 |
 
-实现落点：**Skill 约束即可**（写 `report.md` 时遵守上表）。V1 已有 ARTIFACT/`report.md` 下载路径；Orchestrator/Web **不做** mermaid 后处理；openapi **不扩**。Stub 不执行 Skill 正文前，本条对真模型加载生效——与既有 A–E 约束同一档。
+实现落点：**Skill 约束即可**（写 `report.md` 时遵守 §0.1 各表与骨架）。V1 已有 ARTIFACT/`report.md` 下载路径；Orchestrator/Web **不做** mermaid 后处理；openapi **不扩**。Stub 不执行 Skill 正文前，本条对真模型加载生效——与既有 A–E 约束同一档。
 
 ---
 
@@ -387,6 +420,7 @@ IDC 侧可见 Field：`UpdateModeSelected`（Setter/Notifier；`taskId`、`insta
 | V9 | IDC installType 0 不单独支撑「未提交/未取消」（R-GAP-23） |
 | V10 | 重建文中无 lab 桩跳作为正常期望 |
 | V11 | `report.md` 为可下载最终结论；A 有时序硬事实则含 **可解析** mermaid sequenceDiagram（参与方⊆A；`Note over` ≤2 角色；主时间线 A 覆盖），否则有跳过注明（§0.1） |
+| V12 | `report.md` 按 §0.1 show-me 骨架：首个标题是 `#` 结论带 HIGH/MED/LOW（盲样 ≤ MED，且允许其前有质量 / task 总表）；紧随元信息表；有 `## 路径（期望 vs 观测）`，A 可断言 ≥1 跳偏离时含 ` ```diff `（空格行 / `+` 行均可对上 A 编号），否则只有跳过行 `（无足够跳变对照，跳过 path diff）`、无空 diff；A–E 字面标题不变；mermaid 规则同 V11；call-tree / fork tree 可选，出则节点须对上 A / D |
 
 ---
 
@@ -399,5 +433,6 @@ IDC 侧可见 Field：`UpdateModeSelected`（Setter/Notifier；`taskId`、`insta
 | v1.2 | feature-map zip 并入（§7.2）：七跳先验+三套状态值；H-REG/CHECK/PRECOND-CSM/FLASH-OK/METHOD-RET/ROLLBACK/ACT-FINISH；细化 CFG/SWXFER/APPROVAL(+IDC Field 注)/INSTALL/PROG/CANCEL；D-APPROVAL-STALL 等 5；R-GAP-19…27；排除 lab 桩 |
 | v1.2.1 | §0.1 交付物：`report.md` 可下载最终结论；有 A 硬事实时序则内嵌 mermaid `sequenceDiagram`（Skill-only；不动 openapi） |
 | v1.2.2 | §0.1 mermaid 硬语法：`Note over` 仅 1–2 参与方；主时间线 A 全覆盖；禁止裸 `#`；V11 要求可解析 |
+| v1.2.3 | §0.1 show-me 版式：`#` 一句结论+档打头、元信息表、`## 路径（期望 vs 观测）` path diff、可选 stuck call-tree / fork tree、`### 时序` 置于 A 末、`## 下一包`；A–E 与 mermaid 硬语法不变；新增 V12（Skill-only；不动 openapi / Orchestrator） |
 
 下版候选：FA/OTAM API 附录码表；与 Log-Inference evidence schema（V1.x/V2）对齐字段名；Skill `ota-scene-reconstruct` 与本 SoT 同步机制。

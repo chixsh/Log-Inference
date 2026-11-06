@@ -29,6 +29,9 @@ paths:
           description: 请求参数错误
     get:
       summary: 列出任务
+      description: |
+        The store keeps at most 3 tasks. A create that would exceed that purges the oldest
+        task records and their workdir files before the new task is saved.
       operationId: listTasks
       parameters:
         - name: status
@@ -91,6 +94,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TaskDetail'
+        '404':
+          description: 任务不存在
+    delete:
+      summary: 删除任务及其生成文件
+      operationId: deleteTask
+      description: |
+        Removes the task record and every file stored for that task id under the data
+        directory (`<task_id>/`, including `imports/`, `report.md`, `result.json`,
+        `verification.log`, `session-state.json`, and `config.toml`). Stopped seed tasks
+        use the same path. Creating a task when 3 are already stored runs this purge on
+        the oldest tasks (earliest `created_at`, then insertion order) until only the
+        newest 3 remain.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: 任务已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteTaskResponse'
+        '400':
+          description: task_id 不是 UUID
         '404':
           description: 任务不存在
 
@@ -396,6 +422,17 @@ components:
         stopped_at:
           type: string
           format: date-time
+
+    DeleteTaskResponse:
+      type: object
+      required: [task_id, deleted]
+      properties:
+        task_id:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+          enum: [true]
 
     TaskListResponse:
       type: object

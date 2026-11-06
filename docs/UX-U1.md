@@ -5,7 +5,7 @@
 | Status | Implemented on this branch only. Not merged. Not a live deployment. |
 | Source of this brief | Coordinator handoff for the first UX unit, including the architecture clarification in the same unit. There is no separate static UX design and no earlier approved unit brief. This file records that supplied scope. It does not override domain rules. |
 | Domain SoT | `ota-docs/arch` → `docs/domain` and agreed mirrors. U1 does not edit those rules. |
-| Depends on open PRs | No. PR 8 and PR 9 stay out of this branch. |
+| Depends on open PRs | U1 does not reimplement them. After they merged, this branch merged `origin/main` (`df1e478`, commits `#8` and `#9`). |
 
 ## What shipped on this branch
 
@@ -42,8 +42,8 @@ The result page reads **this task's** `report.md` from the existing artifact URL
 | Item | In this branch | Merged to main | Live deployment |
 | --- | --- | --- | --- |
 | U1 result view and this document | Yes | No | Not verified; no deployment was contacted |
-| SPEC DRAFT v1.2.3 show-me layout (PR 8) | Not included | No (open at audit) | n/a |
-| Per-task Delete and newest-3 retention (PR 9) | Not included | No (open at audit) | n/a |
+| SPEC DRAFT v1.2.3 show-me layout (PR 8) | On this branch only because main was merged in. U1 commits do not edit that spec. | Merged to main as `#8` | Not checked as a live deployment |
+| Per-task Delete and newest-3 retention (PR 9) | On this branch only because main was merged in. U1 commits do not edit that feature. | Merged to main as `#9` | Not checked as a live deployment |
 | History status, summary, demo markers, cleanup | Not this unit | No | n/a |
 | Runtime phase UX | Not this unit | No | n/a |
 | Creation guidance | Not this unit | No | n/a |
@@ -54,7 +54,7 @@ Persistence across process restart is **unverified**. `MemoryStore` (`apps/api/s
 
 ## Runtime and artifact audit (code, not a live site)
 
-Branch base is `main` `c1e2ae4aa9e3083bc818ba2a2ddfc78011dee75b`, re-checked 2026-11-06. PR 8 (`6f99c2498f0966e417ad3f09410b6e0a88a78c2b`) and PR 9 (`b8fef5743f11686d9fb909c37a5d029c6a30f990`) were still open at that check. The audit below is against that tree.
+The runtime audit below was read from `main` `c1e2ae4aa9e3083bc818ba2a2ddfc78011dee75b` before `#8` and `#9` merged. On 2026-11-06 those pull requests were merged (`860a244` and `df1e478`) and this branch merged that `main`. The artifact route and `agentBackend()` model-id switch described below were still present after that merge. This branch does not claim a live deployment.
 
 ### What actually runs
 
