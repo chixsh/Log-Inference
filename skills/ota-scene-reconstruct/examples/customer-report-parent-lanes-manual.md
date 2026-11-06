@@ -7,7 +7,7 @@
 | 模式 | 有题 |
 | 包内模块 | CCUA 上的 FAS、CSM |
 
-> **人工修正版声明（非 Skill / 非模型重生成）** 仅改正文与附录两处时序图围栏及相关说明/映射；H1、结论与 A–E 等非图原文未改。
+> **人工修正版声明（非 Skill / 非模型重生成）** 仅改正文与附录两处时序图围栏及相关说明/映射；图标签保留 A 中已有函数/日志符号原名，不自造业务名；H1、结论与 A–E 等非图原文未改。
 
 ## 正文
 
@@ -35,12 +35,12 @@
 sequenceDiagram
 participant FAS
 participant CSM
-Note over FAS: 07:52:12 回调进入后未退出，此后无新诊断发送（A4）
-Note over FAS: 08:11:38 禁言当场返回忙（A10）
-Note over CSM: 08:33:01 对 0x0761 诊断有发有回；同窗独立对照，非 FAS 调用（A14）
-Note over FAS: 08:33:05 禁言再次当场返回忙（A10）
-Note over FAS: 08:33:05 八次安装被接受，仅登记回调，无编程发送（A11）
-Note over FAS: 08:33:07 起至日志末尾进度保持 0（A12）
+Note over FAS: 07:52:12 ParseUds0x22Response callback in 后未见 callback out；此后无 RequestMessage/SendData（A4）
+Note over FAS: 08:11:38 SetSilenceDiagData 返回 Server is busy（A10）
+Note over CSM: 08:33:01 诊断有收发；ParseUds0x22Response callback in/out 成对；独立对照，非 FAS 调用（A14）
+Note over FAS: 08:33:05 SetSilenceDiagData 返回 Server is busy（A10）
+Note over FAS: 08:33:05 install ×8 返回 code 0；注册回调后未见 SendData（A11）
+Note over FAS: 08:33:07 起至日志末尾 getUpdateProgress progress 0（A12）
 ```
 
 ### 依据
@@ -134,27 +134,27 @@ A17. 对照：07:52:12 之前，pid 1815 的 6 次 `install` 和 pid 1834 的 3 
 sequenceDiagram
 participant FAS
 participant CSM
-Note over FAS,CSM: 07:49:59 成组换进程，其后 uptime 未回绕（A1）
-Note over FAS: 07:51:11 发 22 f1 89 后约 3.5s 记 communication failed（A2）
-Note over FAS: 07:51:50–07:52:15 多点库存采样为 code 51，与下列诊断事件时段重叠（A5）
-Note over FAS: 07:51:53 发 22 f1 87 后约 3.5s 同样记 communication failed（A3）
-Note over FAS: 07:52:12 收到正响应，callback in 后无 callback out（A4）
+Note over FAS,CSM: 07:49:59 pid/uptime 成组换进程，其后 uptime 未回绕（A1）
+Note over FAS: 07:51:11 SendData success（22 f1 89）后约 3.5s 记 communication failed（A2）
+Note over FAS: 07:51:50–07:52:15 getInventoryResult 多次返回 code 51（多个离散记录，与诊断时段重叠）（A5）
+Note over FAS: 07:51:53 SendData success（22 f1 87）后约 3.5s 记 communication failed（A3）
+Note over FAS: 07:52:12 收到正响应；ParseUds0x22Response callback in 后未见 callback out（A4）
 Note over FAS: 此后到文件结束无新的 RequestMessage 或 SendData（A4）
 Note over FAS: 08:02:13 initialize 返回 Success（A6）
 Note over FAS: 08:03:00 checkUpdateCondition 返回 Success（A7）
 Note over FAS: 08:03:29 SetUDSData 进入并注册回调，没有返回（A8）
 Note over FAS: 08:04:30 再次 SetUDSData，Server is busy（A8）
-Note over FAS: 08:04:36 模式进度 progress 为 100（A9）
-Note over FAS: 08:04:36 默认会话调用后只注册，没有返回（A10）
-Note over FAS: 08:11:38 禁言 COMM 00，Server is busy（A10）
-Note over FAS: 08:18:42 禁言 COMM 00，Server is busy（A10）
-Note over FAS: 08:26:02 禁言 COMM 03，Server is busy（A10）
-Note over CSM: 08:33:01 对 0x0761 的 22 请求有收有回；同窗独立对照，非 FAS 调用（A14）
-Note over FAS: 08:33:05 禁言 COMM 03，Server is busy（A10）
-Note over FAS: 08:33:05 读到 mode 1，八次 install 都返回 Success（A11）
-Note over FAS: 08:33:05 注册 0x10 回调，没有发出编程请求（A11）
-Note over FAS: 08:33:07 起进度查询与找不到件记录同窗出现（A12）
-Note over FAS: 到 09:06:15.428 共 7209 条进度为 0，心跳仍在，没有结束记录（A12、A13）
+Note over FAS: 08:04:36 getUpdateModeProgress progress 100（非刷写进度）（A9）
+Note over FAS: 08:04:36 SetDefaultSessionDiagData 后只见回调注册，没有返回（A10）
+Note over FAS: 08:11:38 SetSilenceDiagData COMM 00，Server is busy（A10）
+Note over FAS: 08:18:42 SetSilenceDiagData COMM 00，Server is busy（A10）
+Note over FAS: 08:26:02 SetSilenceDiagData COMM 03，Server is busy（A10）
+Note over CSM: 08:33:01 对 0x0761 诊断有收发；ParseUds0x22Response callback in/out 成对；独立对照，非 FAS 调用（A14）
+Note over FAS: 08:33:05 SetSilenceDiagData COMM 03，Server is busy（A10）
+Note over FAS: 08:33:05 getUpdateMode mode 1；install ×8 返回 code 0（A11）
+Note over FAS: 08:33:05 注册 0x10 回调后未见 SendData（A11）
+Note over FAS: 08:33:07 起 getUpdateProgress progress 0 与 can't find ecu_id 同窗（A12）
+Note over FAS: 到 09:06:15.428 共 7209 条 progress 0；heartBeat 仍在；未见 ExecuteFinish/Activate is finished/ProcessSwpkg（A12、A13）
 ```
 
 ## B 推断
@@ -223,7 +223,7 @@ Note over FAS: 到 09:06:15.428 共 7209 条进度为 0，心跳仍在，没有�
 | 938683028373109760 | 06:47:02–07:33:58 | 出现过安装、激活和收尾查询；不并进本次 | FAS |
 | 938702029874658304 | 08:02:13–09:06:15 | 初始化成功；禁言为忙；八次安装被接受；进度保持 0；文件结束时无结束记录 | FAS。CSM 只提供同窗诊断对照 |
 
-要点图是完整图的子集。两图泳道只保留项目组件 FAS 与 CSM；原 HWUM/UDSI/HWIM/FASotam 观察已收进 FAS 的 Note，未再画成泳道或父自调用箭头。08:18 与 08:26 的两次忙拒绝留在完整图，没有画进要点图。A14 的 CSM 收发按 08:33:01 排在 08:33:05 之前，图中标明同窗独立对照，不是 FAS 到 CSM 的调用。
+要点图是完整图的子集。两图泳道只保留项目组件 FAS 与 CSM；原 HWUM/UDSI/HWIM/FASotam 观察已收进 FAS 的 Note，未再画成泳道或父自调用箭头。图标签保留 A 中已有函数/日志符号原名。08:18 与 08:26 的两次 SetSilenceDiagData 忙拒绝留在完整图，没有画进要点图。A14 的 CSM 诊断收发与 ParseUds0x22Response callback in/out 成对按 08:33:01 排在 08:33:05 之前，图中标明同窗独立对照，不是 FAS 到 CSM 的调用；ParseUds0x22Response 不表示它负责发送。
 
 ## 下一包
 
@@ -235,7 +235,7 @@ Note over FAS: 到 09:06:15.428 共 7209 条进度为 0，心跳仍在，没有�
 
 ## 附录补注：时序参与方身份与观察映射（人工修正）
 
-本表只服务两张时序图的泳道归一，不新增事实，不改 A1–A17 原文。
+本表只服务两张时序图的泳道归一与标签追溯，不新增事实，不改 A1–A17 原文（含其中「采样点」字样）。
 
 | 原图名称 | 类型 | 归入父组件 | 本包证据 | 对应 A |
 |----------|------|------------|----------|--------|
@@ -246,23 +246,22 @@ Note over FAS: 到 09:06:15.428 共 7209 条进度为 0，心跳仍在，没有�
 | FAS | 项目组件（§1 拓扑 FA/FAS） | FAS | 包内模块表写明 CCUA 上的 FAS | A1–A13 |
 | CSM | 项目组件 | CSM | 包内模块表；A14 同窗对照 | A1、A14 |
 
-观察归并（完整图覆盖 A1–A14；要点图为真子集 A4/A10/A11/A12/A14）：
+观察归并（完整图覆盖 A1–A14；要点图为真子集 A4/A10/A11/A12/A14；标签用 A 中原函数/日志符号）：
 
-| A | 完整图 | 要点图 | 画法 |
-|---|--------|--------|------|
-| A1 | 有 | 无 | `Note over FAS,CSM` |
-| A2 | 有 | 无 | `Note over FAS` |
-| A3 | 有 | 无 | `Note over FAS` |
-| A4 | 有 | 有 | `Note over FAS` |
-| A5 | 有 | 无 | `Note over FAS`；排在 A2 后、A3 前；标签标明 07:51:50–07:52:15 多点采样与诊断时段重叠，不写持续状态 |
-| A6 | 有 | 无 | `Note over FAS` |
-| A7 | 有 | 无 | `Note over FAS`（原完整图遗漏，仅从 A7 原文转入 Note） |
-| A8 | 有 | 无 | `Note over FAS` |
-| A9 | 有 | 无 | `Note over FAS` |
-| A10 | 有 | 有（08:11:38 与 08:33:05；08:18/08:26 仅完整图） | `Note over FAS` |
-| A11 | 有 | 有 | `Note over FAS` |
-| A12 | 有 | 有 | `Note over FAS`（进度与找不到件为**同窗**，不是确定先后） |
-| A13 | 有（与 A12 合并叙述心跳/无结束） | 无单独节 | `Note over FAS` |
-| A14 | 有 | 有 | `Note over CSM`；时间 08:33:01，独立对照 |
+| A | 完整图 | 要点图 | 标签所用原名/短语 |
+|---|--------|--------|-------------------|
+| A1 | 有 | 无 | pid/uptime（无函数名） |
+| A2 | 有 | 无 | SendData success；communication failed |
+| A3 | 有 | 无 | SendData success；communication failed |
+| A4 | 有 | 有 | ParseUds0x22Response；callback in/out；RequestMessage；SendData |
+| A5 | 有 | 无 | getInventoryResult；code 51；07:51:50–07:52:15 多个离散记录 |
+| A6 | 有 | 无 | initialize |
+| A7 | 有 | 无 | checkUpdateCondition |
+| A8 | 有 | 无 | SetUDSData |
+| A9 | 有 | 无 | getUpdateModeProgress |
+| A10 | 有 | 有 | SetDefaultSessionDiagData；SetSilenceDiagData |
+| A11 | 有 | 有（要点仅 install ×8 / 注册回调后无 SendData；getUpdateMode 仅完整图） | getUpdateMode（仅完整）；install；SendData（回调注册无原函数名则不造） |
+| A12 | 有 | 有（要点仅持续 progress 0；can't find ecu_id 仅完整图同窗） | getUpdateProgress；can't find ecu_id（仅完整） |
+| A13 | 有（与 A12 合写） | 无单独节 | heartBeat；未见 ExecuteFinish/Activate is finished/ProcessSwpkg |
+| A14 | 有 | 有 | 诊断收发与 ParseUds0x22Response callback in/out 分别观察；函数名不等于负责发送；08:33:01 独立对照 |
 | A15–A17 | 省略（图前已点名） | 省略 | — |
-

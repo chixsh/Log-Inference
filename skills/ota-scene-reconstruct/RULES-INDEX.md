@@ -7,7 +7,7 @@ Map only. Normative text is `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONST
 | Topic | SPEC |
 |-------|------|
 | Goals, non-goals, A–E output contract | §0 |
-| Deliverable `report.md` (DRAFT v1.2.5 §0.1: v1.2.4 body/appendix with `### 要点时序图`, plus participant identity: lifelines are confirmed project components counted after normalization; context/CTID/APID/pid are not components; internal observations are parent `Note over`; a child lane needs code or architecture evidence and a proven parent boundary and is not a peer; coverage diagram under `### 时序（完整）` after A and before B, or the existing skip line when the normalized count is under 2) | §0.1 |
+| Deliverable `report.md` (DRAFT v1.2.5 §0.1: v1.2.4 body/appendix with `### 要点时序图`, plus participant identity: lifelines are confirmed project components counted after normalization; context/CTID/APID/pid are not components; diagram labels keep a log's function, interface, or symbol name and case; internal observations are parent `Note over`; a child lane needs code or architecture evidence and a proven parent boundary and is not a peer; coverage diagram under `### 时序（完整）` after A and before B, or the existing skip line when the normalized count is under 2) | §0.1 |
 | Topology and prior flows A/B | §1; v1.2 seven-hop prior in §7.2 |
 | MSO definition | §2.1 |
 | Public fields G1–G5 | §2.2 |
