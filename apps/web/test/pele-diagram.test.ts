@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -174,33 +174,105 @@ try {
 </script></body></html>`,
     );
     const userData = path.join(dir, "chrome");
-    const dumped = spawnSync(
+    const child = spawn(
       chrome!,
       [
         "--headless=new",
         "--disable-gpu",
         "--no-sandbox",
+        "--disable-crash-reporter",
+        "--disable-breakpad",
+        "--no-first-run",
+        "--disable-background-networking",
         `--user-data-dir=${userData}`,
         "--virtual-time-budget=8000",
         "--dump-dom",
         `file://${hostPath}`,
       ],
-      { encoding: "utf8", timeout: 25000 },
+      { detached: true, stdio: ["ignore", "pipe", "pipe"] },
     );
-    server.close();
-    const probe = dumped.stdout.match(/<pre id="probe">([\s\S]*?)<\/pre>/);
-    expect(probe, dumped.stderr.slice(0, 500)).toBeTruthy();
-    const body = JSON.parse(probe![1].replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
-    expect(body.title).toBe("isolation-host");
-    expect(body.xss).toBeNull();
-    expect(body.sandbox).toBe("");
-    expect(body.access === "null-document" || String(body.access).startsWith("threw:")).toBe(true);
-    expect(body.hostColor).toContain("1, 2, 3");
-    expect(body.hostColor).not.toContain("255, 0, 0");
-    expect(hits).toEqual([]);
-    fs.rmSync(dir, { recursive: true, force: true });
-  }, 30000);
+    let dumped: { stdout: string; stderr: string };
+    try {
+      dumped = await chromeOutput(child, 25000);
+      const probe = dumped.stdout.match(/<pre id="probe">([\s\S]*?)<\/pre>/);
+      expect(probe, dumped.stderr.slice(0, 500)).toBeTruthy();
+      const body = JSON.parse(probe![1].replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
+      expect(body.title).toBe("isolation-host");
+      expect(body.xss).toBeNull();
+      expect(body.sandbox).toBe("");
+      expect(body.access === "null-document" || String(body.access).startsWith("threw:")).toBe(true);
+      expect(body.hostColor).toContain("1, 2, 3");
+      expect(body.hostColor).not.toContain("255, 0, 0");
+      expect(hits).toEqual([]);
+    } finally {
+      stopChromeOwnedBy(child, userData);
+      server.close();
+      removeOwnedTempDir(dir);
+    }
+  }, 40000);
 });
+
+function chromeOutput(child: ChildProcess, timeoutMs: number): Promise<{ stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    let stdout = "";
+    let stderr = "";
+    child.stdout?.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString();
+    });
+    child.stderr?.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    const timer = setTimeout(() => stopChromeOwnedBy(child, ""), timeoutMs);
+    child.once("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.once("exit", () => {
+      clearTimeout(timer);
+      resolve({ stdout, stderr });
+    });
+  });
+}
+
+function stopChromeOwnedBy(child: ChildProcess, userData: string): void {
+  if (child.pid) {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+    }
+  }
+  if (!userData) return;
+  const listed = spawnSync("ps", ["-eo", "pid,args"], { encoding: "utf8" });
+  if (listed.status !== 0) {
+    throw new Error(listed.stderr || "ps failed while stopping the Chrome probe");
+  }
+  for (const line of listed.stdout.split("\n")) {
+    if (!line.includes(userData)) continue;
+    const pid = Number(line.trim().split(/\s+/, 1)[0]);
+    if (!Number.isInteger(pid) || pid <= 0) continue;
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+    }
+  }
+}
+
+function removeOwnedTempDir(dir: string): void {
+  const deadline = Date.now() + 5000;
+  while (true) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 0 });
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "ENOTEMPTY" && code !== "EBUSY" && code !== "EPERM") throw error;
+      if (Date.now() >= deadline) throw error;
+      spawnSync("sleep", ["0.2"]);
+    }
+  }
+}
 
 function awaitListen(server: http.Server): Promise<number> {
   return new Promise((resolve, reject) => {

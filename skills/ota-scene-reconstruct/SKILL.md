@@ -4,7 +4,7 @@
 |-------|--------|
 | id | `ota-scene-reconstruct` |
 | Status | Runnable procedure for humans and a future agent. V1's stub agent records the id and does not execute this file. |
-| Rule source | `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (working copy of **DRAFT v1.2.3**) |
+| Rule source | `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (byte copy of architect **DRAFT v1.2.4**) |
 | Customer SoT | `ota-docs/arch` (`/workspace/ota-docs/arch/OTA-SCENE-RECONSTRUCT-SPEC-v1.md`). If SoT and this copy differ, SoT wins; re-sync before treating this skill as current. |
 | On conflict inside the spec | **§7.2 overrides §7.1 which overrides** earlier sections. |
 
@@ -173,38 +173,43 @@ Hop ids to resolve MSO against: H-CLOUD, H-CFG→FA, H-INV, H-MANIFEST, H-PRECON
 
 Write the final conclusion to the task artifact **`report.md`** (Markdown). Download stays on the existing artifacts path (single file or zip). Do not open a new protocol, do not change openapi, and do not ask Orchestrator or Web to post-process mermaid or diff. This skill writes the file. The carrier is **`report.md` only** (no companion HTML).
 
-From **DRAFT v1.2.3** (§0.1 show-me), lead with one verdict sentence and a grade. Put each visual block next to the one or two sentences it supports. Emit only the smallest view that makes the point. The report is incomplete if any of A–E is missing. Headings marked 字面 must match exactly. Do not add a sixth contract section that smuggles a HIGH conclusion the short-board forbids.
+The normative file is the DRAFT v1.2.4 byte copy. Epistemic sections are unchanged from v1.2.3; this contract only places the report. Do not invent a second spec. The report is incomplete if any of A–E is missing. Headings marked 字面 must match exactly, including the `##` level. `## 正文` and `## 附录` are placement. They are not a new epistemic section and must not carry a higher grade than the H1. The only report H1 is the one-sentence verdict.
 
-**Skeleton (§0.1).** Write the blocks in this order:
+**Skeleton.** Write the blocks in this order:
 
 | Order | Block | Rule |
 |-------|-------|------|
 | 0 | Blind preamble only | A quality table and the campaign/task table may sit **before** the `#` verdict (R-GAP-18 / V6). No other long preamble. |
 | 1 | `# <一句话结论> · <HIGH\|MED\|LOW>` | The only H1. The grade word is only HIGH, MED, or LOW (§5.1). Take the §5 short-board. Do not grade above the §5.4 ceiling of the scope that sentence covers. Blind whole-case ≤ MED (R-GAP-18). |
-| 2 | Meta table | Immediately after the H1. At least four rows: `taskId / 战役`, `时间窗 + 时区依据`, `模式` (有题 / 盲样), `包内模块`. |
-| 3 | `## 路径（期望 vs 观测）` (字面) | At most two lead sentences, then one ` ```diff ` path diff. If A cannot assert any hop deviation (for example A is empty), write only this line and no fence: `（无足够跳变对照，跳过 path diff）`. |
-| 4 | `## A 硬事实` (字面) | Optional stuck call-tree first, then numbered hard facts. Each item has a timestamp and/or index and the source module. No inference verbs (因此 / 根因 / caused by). |
-| 4a | `### 时序` | Inside A, after the fact list and before `## B 推断`. One mermaid `sequenceDiagram`, or the mermaid skip line. Not a new contract section. |
-| 5 | `## B 推断` (字面) | One row per inference: claim, rule id (R-GAP-* and/or D-*/H-*), evidence pointer into A, E, X, C, K, **grade = min**. Name the surviving competitor whenever the grade is MED or LOW. |
-| 6 | `## C 缺口` (字面) | Each gap: what minimum observation is missing, and which conclusions that absence forbids. Include the observation-quality downgrades from step 1. N/A claims live here. |
-| 7 | `## D 备选场景` (字面) | At least one scene compatible with the residue when R-GAP-10 applies, each with a grade ≤ MED unless a later observation excludes it. Optional fork tree. If nothing remains unexcluded, say so and point at the excluding hard fact. Do not drop D. |
-| 8 | `## E 天花板` (字面) | Three rows: 模块内 / 跨模块 / 整车, each a single grade from §5.4. Blind mode: the case sentence in front of these rows is ≤ MED. |
-| 9 | `## 下一包` | The step-7 next-package list, ordered by §2.4 priority. |
+| 2 | Meta table | Immediately after the H1. The four key names stay literal: `taskId / 战役`, `时间窗 + 时区依据`, `模式` (有题 / 盲样), `包内模块`. Each cell is a short readable value. Rule ids, raw counts, the long technical verdict, and the grade-ceiling explanation go in an appendix side note, outside any lossless evidence block. |
+| 3 | `## 正文` | Reading marker. Order inside it: `### 结论`, `### 关键时间线`, optional `### 要点时序图`, `### 依据`, `### 还不确定`, `### 下一步`. The five prose subsections stay plain language. Do not put `R-GAP`, `H-`, `D-`, or `E/X/C/K` in them, and do not explain them with long raw state strings. Do not raise any grade above the H1. Do not repeat the same sentence in `### 结论` and `### 依据`, and do not narrate the writing process. `(A#)` pointers are allowed. |
+| 3c | `### 要点时序图` | Optional. Immediately after `### 关键时间线` and before `### 依据`. At most one. Not an epistemic section. Omit it when it would not be a strict subset of the coverage diagram's messages and observations. Participants may be the same set or a subset. |
+| 4 | `## 附录` | Placement only. The literal sections below keep their `##` headings inside it. |
+| 5 | `## 路径（期望 vs 观测）` (字面) | At most two lead sentences, then one ` ```diff ` path diff. If A cannot assert any hop deviation (for example A is empty), write only this line and no fence: `（无足够跳变对照，跳过 path diff）`. |
+| 6 | `## A 硬事实` (字面) | Optional stuck call-tree first, then numbered hard facts. Each item has a timestamp and/or index and the source module. No inference verbs (因此 / 根因 / caused by). |
+| 6a | `### 时序（完整）` | After the A list and before `## B 推断`. The only coverage diagram, or the mermaid skip line. Not a new contract section. Older reports that still use `### 时序` for this same role stay valid to read. New runs write `### 时序（完整）`. |
+| 7 | `## B 推断` (字面) | One row per inference: claim, rule id (R-GAP-* and/or D-*/H-*), evidence pointer into A, E, X, C, K, **grade = min**. Name the surviving competitor whenever the grade is MED or LOW. |
+| 8 | `## C 缺口` (字面) | Each gap: what minimum observation is missing, and which conclusions that absence forbids. Include the observation-quality downgrades from step 1. N/A claims live here. |
+| 9 | `## D 备选场景` (字面) | At least one scene compatible with the residue when R-GAP-10 applies, each with a grade ≤ MED unless a later observation excludes it. Optional fork tree. If nothing remains unexcluded, say so and point at the excluding hard fact. Do not drop D. |
+| 10 | `## E 天花板` (字面) | Three rows: 模块内 / 跨模块 / 整车, each a single grade from §5.4. Blind mode: the case sentence in front of these rows is ≤ MED. |
+| 11 | `## 下一包` | The step-7 next-package list, ordered by §2.4 priority. |
 
-**Visual vocabulary — only these four fenced blocks:**
+**Visual vocabulary — fenced blocks:**
 
 | Fence | When | Markers |
 |-------|------|---------|
 | path diff ` ```diff ` | Under `## 路径（期望 vs 观测）`, unless the skip line applies | Leading space = expected and observed in A. `-` = expected but not observed or not achieved in A. `+` = a deviation that A actually observed, with a D-* id. Hop names are SPEC short names (H-*) or log function names. An unobserved hop is neither a space line nor a `+` line. |
 | stuck call-tree ` ```text ` | Optional. A has a clear pin (D-PAIR / D-ACCEPT-STALL / D-APPROVAL-STALL, or the same shape) | Process or hop stack and the stuck frame. Every node matches an A number. |
-| mermaid `sequenceDiagram` | Under `### 时序`, when the sequence-diagram condition below holds | v1.2.2 hard syntax, table below, unchanged. |
+| mermaid `sequenceDiagram` | One coverage fence under `### 时序（完整）` when the condition below holds. At most one more under `### 要点时序图`. | v1.2.2 hard syntax, table below, unchanged. `autonumber` is optional and only numbers messages already in that fence. It is not an A id and not a new fact. |
 | fork tree ` ```text ` | Optional, under `## D 备选场景` | Shallow tree, at most two levels. D's heading and prose stay required. Each fork ≤ MED (R-GAP-10). Every node matches a D fork. |
 
-Do not invent an actor or a call that A does not contain. Do not draw B, C, D, or E into the mermaid, and do not put them on a path-diff `+` line. Do not repeat a visual block as a long paragraph.
+Do not invent an actor or a call that A does not contain. Do not draw B, C, D, or E into the mermaid, and do not put them on a path-diff `+` line. Do not repeat a visual block as a long paragraph. Do not add an epistemic section that smuggles a HIGH conclusion the short-board forbids.
 
-**Sequence diagram (§0.1), under `### 时序`, at the end of A and before B.** Insert it only when A has ≥1 hard fact with a timestamp or index **and** ≥2 actors can be taken from A. Then write exactly one fenced `mermaid` `sequenceDiagram` that orders those A events as messages or activations. Actor names come only from modules or roles that appear in A (Cloud / OtaClient / Master / FA / CSM / IDC / ECU / Diag…). Do not invent an actor or a call that A does not contain. Same-timestamp or otherwise unordered events use `Note over` marked 无序/同窗; do not invent order to fill the diagram. Do not draw B, C, D, or E into the diagram, and do not turn customer wording into messages. Every edge must correspond to an item in A.
+**Coverage diagram, under `### 时序（完整）`, after A and before B.** Insert it only when A has ≥1 hard fact with a timestamp or index **and** ≥2 actors can be taken from A. Then write exactly one coverage `sequenceDiagram`. Actor names come only from modules or roles that appear in A. Do not invent an actor or a call that A does not contain. Same-timestamp or otherwise unordered events use `Note over` marked 无序/同窗; do not invent order to fill the diagram. Do not draw B, C, D, or E into the diagram, and do not turn customer wording into messages. Every edge must correspond to an item in A. `activate` / `deactivate` only if A already states that activation.
 
-**Coverage (§0.1).** 一张图应覆盖 **本重建主时间线上、与结论相关的全部 A 时序事件**（可压缩措辞，不可只挑 1 条「代表」）。无关历史对照段可省略，但须在图前一行注明省略了哪些 A 编号. One diagram covers every timed A fact on the main timeline that the conclusion depends on. Compress wording; do not pick a single representative fact. If you omit historical-contrast A items, one line before the fence names the omitted A ids.
+**Coverage (§0.1).** 一张完整图应覆盖 **本重建主时间线上、与结论相关的全部 A 时序事件**（可压缩措辞，不可只挑 1 条「代表」）。无关历史对照段可省略，但须在图前一行注明省略了哪些 A 编号. The coverage diagram covers every timed A fact on the main timeline that the conclusion depends on. Compress wording; do not pick a single representative fact. If you omit historical-contrast A items, one line before the fence names the omitted A ids. This duty stays on `### 时序（完整）`. It is not relaxed, and it does not move to the key-action diagram.
+
+**Key-action diagram (`### 要点时序图`).** Optional, immediately after `### 关键时间线` and before `### 依据`. One business sentence before the fence. The participant list, the label map, and any remark about how the diagram was shortened go in the appendix, not beside the picture. Participants may equal the coverage diagram's set or be a subset. Messages and observations are a semantic subset of the coverage diagram, not a byte-for-byte copy of its labels. A plain-language translation is allowed. Every simplified message or note still maps to one existing full-diagram event: the same A number, the same endpoints, the same direction, the same order, and the same meaning. A local success such as `DoCancel success` must not be labeled as the whole task having finished cancelling. An end-state observation stays a `Note over`; do not turn it into a new call or a cause. Omitting an intermediate must not create a direct call the coverage diagram does not have. A same-window `Note over` stays a note; do not turn it into ordered arrows. If nothing would be omitted, do not emit this fence. `autonumber` may number the messages that remain. It must not number actors or notes into new events.
 
 **Hard syntax (§0.1, DRAFT v1.2.2).** 生成的 fence **必须是可解析的 mermaid `sequenceDiagram`**. 画坏图 = 未交 V11. An unparseable fence misses V11.
 
@@ -215,9 +220,9 @@ Do not invent an actor or a call that A does not contain. Do not draw B, C, D, o
 | No bare `#` | 消息/Note 正文 **禁止裸 `#`**（mermaid 会当行注释吃掉后半句）；需要井号时改写或去掉. No bare `#` in message or Note text. Rewrite or drop the hash. |
 | participant | 用稳定短名（`OtaClient`/`UCM`/`FA`/`CSM`…）；`participant X as Y` 可选；不得 invent A 未出现的名. Stable short names. Do not invent a name absent from A. |
 
-Otherwise — A empty, a blind sample that has only a quality or task table and no timed events, or a single actor so no edge is possible — do not draw a diagram. Under `### 时序`, write this one line and nothing else in its place: `（无足够 A 硬事实时序，跳过 mermaid）`.
+Otherwise — A empty, a blind sample that has only a quality or task table and no timed events, or a single actor so no edge is possible — do not draw a diagram. Under `### 时序（完整）`, write this one line and nothing else in its place: `（无足够 A 硬事实时序，跳过 mermaid）`. Do not add a key-action diagram in that case.
 
-Then `## 下一包` (the step-7 list). Do not add a sixth contract section that smuggles a HIGH conclusion the short-board forbids.
+Then `## 下一包` (the step-7 list). `## 正文` and `## 附录` are placement only. Do not add another epistemic section, and do not state a grade in the business subsections that is higher than the H1.
 
 ### Self-check before you finish (spec §7 and §7.1)
 
@@ -228,8 +233,8 @@ Then `## 下一包` (the step-7 list). Do not add a sixth contract section that 
 - V5 direction, if this is an A19-G-shaped task switch: stuck in vehicle-package transfer; cancel success ≠ IDLE.
 - V6: blind (无问题描述 / 无标题) → case conclusion ≤ MED and the task table is in the report.
 - V7: a fail-then-success pair is not graded HIGH off the success line.
-- V11 (§0.1): `report.md` is the downloadable final conclusion. If A has ≥1 timed hard fact and ≥2 actors, one **parseable** mermaid `sequenceDiagram` sits under `### 时序` at the end of A and before B, its actors are a subset of A, it covers the main-timeline A facts (omitted historical-contrast A ids named on the line before the fence), and there is no bare `#` in message or Note text. Self-check: 每个 `Note over` 逗号分隔的参与方 ≤2 / every `Note over` has ≤2 comma-separated actors; the diagram must be parseable; exactly one fenced mermaid block. `Note over` with 3 or more actors (for example `Note over UCM,CSM,OtaClient:`) fails V11. Otherwise the skip line `（无足够 A 硬事实时序，跳过 mermaid）` is present and there is no empty diagram. B/C/D/E are not in the diagram.
-- V12 (§0.1, §7.2.6): `report.md` follows the show-me skeleton. The first heading is `# <一句话结论> · HIGH|MED|LOW` (blind whole-case ≤ MED; a quality table and the campaign/task table may precede that H1 and do not replace it). A meta table follows the H1. The literal heading `## 路径（期望 vs 观测）` is present. When A can assert ≥1 hop deviation, that section contains one ` ```diff ` whose space lines and `+` lines each correspond to an A number; a `+` line must not invent a hop absent from A. Otherwise the only path-diff text is the skip line `（无足够跳变对照，跳过 path diff）` and there is no empty diff fence. A–E literal headings are unchanged. Mermaid rules are the same as V11. Stuck call-tree and fork tree are optional; if present, each node matches an A number or a D fork.
+- V11: `report.md` is the downloadable final conclusion. If A has ≥1 timed hard fact and ≥2 actors, exactly one coverage `sequenceDiagram` sits under `### 时序（完整）` after A and before B. It covers the main-timeline A facts (omitted historical-contrast A ids named on the line before the fence). `Note over` has 1 or 2 actors. No bare `#`. The fence parses. At most one key-action `sequenceDiagram` sits under `### 要点时序图` immediately after the key timeline and before 依据. Its messages and observations are a strict subset of the coverage diagram; participants may be the same set or a subset. A short label does not change sender, receiver, direction, order, or meaning. No new call created by skipping an intermediate, and no same-window note turned into ordered arrows. A second copy of the unchanged coverage chart fails V11. `autonumber` is optional. Otherwise the skip line `（无足够 A 硬事实时序，跳过 mermaid）` is under `### 时序（完整）` and there is no key-action diagram. Older files that put the coverage diagram under `### 时序` still satisfy this check. B/C/D/E are not in either diagram.
+- V12: The first heading is `# <一句话结论> · HIGH|MED|LOW` (blind whole-case ≤ MED; a quality table and the campaign/task table may precede that H1 and do not replace it). A meta table follows the H1. `## 正文` then holds `### 结论`, `### 关键时间线`, optional `### 要点时序图`, `### 依据`, `### 还不确定`, `### 下一步`. `## 附录` then holds the literal `##` headings `## 路径（期望 vs 观测）`, `## A 硬事实`, `## B 推断`, `## C 缺口`, `## D 备选场景`, `## E 天花板`, and `## 下一包`. Those headings are not demoted. Path-diff rules are unchanged. The five business subsections do not contain `R-GAP`, `H-`, `D-`, or `E/X/C/K`, and they do not raise a grade. Mermaid rules are V11. Stuck call-tree and fork tree stay optional.
 
 ## What this skill does not do
 

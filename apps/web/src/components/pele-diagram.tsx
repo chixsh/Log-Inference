@@ -3,23 +3,28 @@
 import { Component, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { assignDiagramFrame, renderPeleDiagram } from "@/lib/pele-diagram";
 
-export function PeleDiagram({ source }: { source: string }) {
+export function PeleDiagram({ source, large = false }: { source: string; large?: boolean }) {
   return (
     <DiagramBoundary source={source}>
-      <PeleDrawing source={source} />
+      <PeleDrawing source={source} large={large} />
     </DiagramBoundary>
   );
 }
 
-function PeleDrawing({ source }: { source: string }) {
+function PeleDrawing({ source, large }: { source: string; large: boolean }) {
   const reactId = useId().replace(/[^a-zA-Z0-9]/g, "");
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const [height, setHeight] = useState(large ? 880 : 420);
+  const visible = large ? opened && shown : shown;
+  const collapsed = large && !opened;
 
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
+    if (large && !opened) return;
     let cancel = false;
     setFailed(null);
     setShown(false);
@@ -39,27 +44,71 @@ function PeleDrawing({ source }: { source: string }) {
     return () => {
       cancel = true;
     };
-  }, [reactId, source]);
+  }, [large, opened, reactId, source]);
 
   return (
     <figure className="my-3 space-y-2">
+      {large ? (
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+          <button
+            type="button"
+            className="rounded-md border border-line px-2 py-1 text-sky-300 hover:text-sky-200"
+            data-testid="diagram-expand"
+            onClick={() => setOpened((value) => !value)}
+          >
+            {opened ? "收起完整时序" : "展开完整时序"}
+          </button>
+          {opened ? (
+            <label className="inline-flex items-center gap-2">
+              图高
+              <input
+                type="range"
+                min={640}
+                max={1400}
+                step={20}
+                value={height}
+                data-testid="diagram-height"
+                onChange={(event) => setHeight(Number(event.target.value))}
+              />
+              <span>{height}px</span>
+            </label>
+          ) : (
+            <span data-testid="diagram-collapsed-hint">
+              {failed
+                ? "完整时序画不出来。展开后可以阅读完整原文。"
+                : "完整图默认收起。展开后的高度可调，不停留在 420px。"}
+            </span>
+          )}
+        </div>
+      ) : null}
+      <div data-testid={large ? "diagram-collapsible" : undefined} hidden={collapsed}>
       <iframe
         ref={frameRef}
-        title="Diagram"
+        title={large ? "完整时序" : "Diagram"}
         sandbox=""
         referrerPolicy="no-referrer"
         scrolling="yes"
-        data-testid="diagram-frame"
-        className={`w-full rounded-lg border border-line bg-[#070d18] ${shown ? "h-[420px]" : "hidden"}`}
+        data-testid={large ? "diagram-frame-full" : "diagram-frame"}
+        style={visible ? { height } : undefined}
+        className={`w-full rounded-lg border border-line bg-[#070d18] ${visible ? "" : "hidden"}`}
       />
       {failed ? <DiagramSource source={source} note={failed} /> : null}
-      {!failed && !shown ? <DiagramSource source={source} note="Drawing diagram with Pele… the original source stays visible." /> : null}
+      {!failed && !large && !shown ? <DiagramSource source={source} note="Drawing diagram with Pele… the original source stays visible." /> : null}
+      {!failed && large && opened && !shown ? (
+        <DiagramSource source={source} note="Drawing diagram with Pele… the original source stays visible." />
+      ) : null}
+      {large && !opened && !failed ? (
+        <pre data-testid="diagram-collapsed-source" className="hidden">
+          {source}
+        </pre>
+      ) : null}
       {shown ? (
         <details className="rounded-lg border border-line bg-[#070d18] px-3 py-2 text-xs text-muted">
           <summary className="cursor-pointer">Diagram source</summary>
           <pre className="mt-2 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-5 text-[#d5deea]">{source}</pre>
         </details>
       ) : null}
+      </div>
     </figure>
   );
 }

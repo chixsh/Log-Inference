@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { PeleDiagram } from "@/components/pele-diagram";
 import {
   inlinePlain,
+  isFullTimelineHeading,
   parseReportMarkdown,
   resolveEvidenceHref,
   type Block,
@@ -26,16 +27,21 @@ export function MarkdownView({
     artifactNames: new Set(artifactNames),
     taskId,
   };
+  const rendered: ReactNode[] = [];
+  let lastHeading = "";
+  parsed.blocks.forEach((block, index) => {
+    if (block.type === "heading") lastHeading = inlinePlain(block.children);
+    const large = block.type === "fence" && block.lang === "mermaid" && isFullTimelineHeading(lastHeading);
+    rendered.push(<BlockView key={index} block={block} ctx={ctx} large={large} />);
+  });
   return (
     <div className="report-markdown space-y-3 px-4 py-4 text-sm leading-6 text-[#d5deea]" data-testid="report-rendered">
-      {parsed.blocks.map((block, index) => (
-        <BlockView key={index} block={block} ctx={ctx} />
-      ))}
+      {rendered}
     </div>
   );
 }
 
-function BlockView({ block, ctx }: { block: Block; ctx: EvidenceContext }) {
+function BlockView({ block, ctx, large = false }: { block: Block; ctx: EvidenceContext; large?: boolean }) {
   if (block.type === "heading") {
     const Tag = `h${block.level}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
     const size = block.level === 1 ? "text-xl" : block.level === 2 ? "text-lg" : "text-base";
@@ -104,7 +110,7 @@ function BlockView({ block, ctx }: { block: Block; ctx: EvidenceContext }) {
     );
   }
   if (block.type === "hr") return <hr className="border-line" />;
-  if (block.lang === "mermaid") return <PeleDiagram source={block.text} />;
+  if (block.lang === "mermaid") return <PeleDiagram source={block.text} large={large} />;
   return <CodeFence lang={block.lang} text={block.text} />;
 }
 

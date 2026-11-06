@@ -1,13 +1,13 @@
 # Rule index — ota-scene-reconstruct
 
-Map only. Normative text is `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (DRAFT v1.2.3). On conflict, §7.2 overrides §7.1 which overrides earlier sections. Procedure: `SKILL.md`.
+Map only. Normative text is `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` (DRAFT v1.2.4, byte copy of the architect file). On conflict, §7.2 overrides §7.1 which overrides earlier sections. Procedure: `SKILL.md`.
 
 ## Procedure and output
 
 | Topic | SPEC |
 |-------|------|
 | Goals, non-goals, A–E output contract | §0 |
-| Deliverable `report.md` show-me skeleton (§0.1; v1.2.3: leading `#` verdict · HIGH\|MED\|LOW, meta table, literal `## 路径（期望 vs 观测）` path diff or skip line `（无足够跳变对照，跳过 path diff）`, optional stuck call-tree / fork tree, `### 时序` at the end of A; v1.2.2 mermaid hard syntax unchanged: `Note over` 1 or 2 actors, main-timeline A coverage, no bare `#`, diagram must parse) | §0.1 |
+| Deliverable `report.md` (DRAFT v1.2.4 §0.1: `## 正文` with `### 结论`, `### 关键时间线`, optional `### 要点时序图`, `### 依据`, `### 还不确定`, `### 下一步`; `## 附录` keeping literal `##` path and A–E headings; coverage diagram under `### 时序（完整）` after A and before B; v1.2.2 mermaid hard syntax unchanged: `Note over` 1 or 2 actors, main-timeline A coverage on that full diagram, no bare `#`, diagram must parse) | §0.1 |
 | Topology and prior flows A/B | §1; v1.2 seven-hop prior in §7.2 |
 | MSO definition | §2.1 |
 | Public fields G1–G5 | §2.2 |
@@ -25,9 +25,9 @@ Map only. Normative text is `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONST
 | Steps 0, 1-table, 1b, 1c, 4b | §7.1 |
 | Acceptance V1–V4 | §7 |
 | Acceptance V5–V7 | §7.1 |
-| Acceptance V8–V11 (`report.md` + parseable mermaid or skip line; v1.2.2: `Note over` ≤2 actors, main-timeline A coverage) | §7.2, §0.1 |
-| Acceptance V12 (show-me skeleton: leading `#` verdict · HIGH/MED/LOW, literal `## 路径（期望 vs 观测）`, path diff or skip line `（无足够跳变对照，跳过 path diff）`; call-tree / fork tree optional) | §7.2.6, §0.1 |
-| Revision record (v1, v1.1, v1.2, v1.2.1, v1.2.2, v1.2.3) | §8 |
+| Acceptance V8–V11 (`report.md` + one coverage diagram or skip line under `### 时序（完整）`, older files may still use `### 时序`; v1.2.2: `Note over` ≤2 actors, main-timeline A coverage stays on that full diagram; at most one shorter key-action diagram) | §7.2, §0.1; `SKILL.md` |
+| Acceptance V12 (leading `#` verdict · HIGH/MED/LOW, plain `## 正文`, literal `##` path and A–E headings inside `## 附录`, path diff or skip line; call-tree / fork tree optional) | §7.2.6, §0.1; `SKILL.md` |
+| Revision record (v1, v1.1, v1.2, v1.2.1, v1.2.2, v1.2.3, v1.2.4) | §8 |
 
 ## Hops
 

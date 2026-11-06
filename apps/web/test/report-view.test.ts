@@ -7,6 +7,7 @@ import {
   displayVerification,
   ENTRY_HEADING,
   impliedEntrypoint,
+  isFullTimelineHeading,
   inlinePlain,
   parseReportMarkdown,
   recognizeLeadingSummary,
@@ -89,6 +90,15 @@ describe("U1 report display", () => {
     expect(impliedEntrypoint("grok-other")).toBe("acp-adapter");
     expect(impliedEntrypoint("qmodel_38max")).toBe("acp-adapter");
     expect(impliedEntrypoint("ota-scene-reconstruct")).toBe("v1-stub");
+  });
+
+  it("treats only the full-timeline heading as the tall diagram", () => {
+    expect(isFullTimelineHeading("时序（完整）")).toBe(true);
+    expect(isFullTimelineHeading(" 时序（完整） ")).toBe(true);
+    expect(isFullTimelineHeading("时序")).toBe(false);
+    expect(isFullTimelineHeading("要点时序")).toBe(false);
+    expect(isFullTimelineHeading("要点时序图")).toBe(false);
+    expect(isFullTimelineHeading("A 硬事实")).toBe(false);
   });
 
   it("describes model-name routing as an unrecorded inference", () => {
