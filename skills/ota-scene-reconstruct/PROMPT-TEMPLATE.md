@@ -73,17 +73,11 @@ Hard inequalities every run:
 4) blind / 无问题描述 → whole-case conclusion ≤ MED; task/campaign table first
 5) fail-then-success same function → do not grade HIGH off the success line alone
 
-Procedure: SKILL mandatory steps 0→7 (quality notes, task table, uptime preference, MSO, R-GAP/D-*, then A–E).
-Output exactly:
-## A 硬事实
-## B 推断
-## C 缺口
-## D 备选场景
-## E 天花板
-Then the next-package list. Write report.md (and keep claims inside evidence).
-write report.md; if A has timed facts → mermaid sequenceDiagram after A before B.
-mermaid Note over: 1 or 2 actors only; cover main-timeline A facts; no bare #; diagram must parse.
-report.md: start with "# <verdict> · HIGH|MED|LOW"; then "## 路径（期望 vs 观测）" diff (or skip line "（无足够跳变对照，跳过 path diff）"); keep A–E headings and mermaid Note over ≤2 / no bare #.
+Procedure: SKILL mandatory steps 0→7 (quality notes, task table, uptime preference, MSO, R-GAP/D-*, then A–E). Epistemic rules stay v1.2.3. Presentation order is the architect v1.2.4 decision.
+report.md: one H1 "# <verdict> · HIGH|MED|LOW", then the meta table, then ## 正文 with ### 结论, ### 关键时间线, ### 依据, ### 还不确定, ### 下一步 in plain language. Those five subsections must not contain R-GAP, H-, D-, or E/X/C/K, and must not explain with long raw state strings. Do not raise a grade above the H1.
+Optional ### 要点时序: at most one sequenceDiagram, and only if it is shorter than the coverage diagram. Every edge must already be in the coverage diagram. Do not invent a direct call by dropping an intermediate. Do not turn a same-window Note into ordered arrows. If nothing would be omitted, omit this fence. autonumber is optional and only numbers messages already in that fence. No activate/deactivate unless the coverage diagram already has them.
+Then ## 附录. Inside it keep these literal ## headings, not demoted: ## 路径（期望 vs 观测） with the diff or the skip line "（无足够跳变对照，跳过 path diff）"; ## A 硬事实; ## B 推断; ## C 缺口; ## D 备选场景; ## E 天花板; ## 下一包.
+Coverage diagram: under ### 时序（完整）, after the A list and before ## B 推断. Exactly one sequenceDiagram, or the skip line "（无足够 A 硬事实时序，跳过 mermaid）". It covers main-timeline A facts; name omitted historical A ids before the fence. Note over: 1 or 2 actors only; no bare #; diagram must parse. Do not emit a second copy of this fence as the key-action diagram. Older reports that use ### 时序 for the coverage diagram stay valid.
 ```
 
 ## 落地

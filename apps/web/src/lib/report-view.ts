@@ -113,6 +113,11 @@ export function impliedEntrypoint(modelId: string): ImpliedEntrypoint {
 
 export const ENTRY_HEADING = "入口未由接口记录";
 
+/** Only the coverage heading opens the tall diagram. Legacy `时序` stays inline. */
+export function isFullTimelineHeading(text: string): boolean {
+  return text.trim() === "时序（完整）";
+}
+
 /**
  * What the current model-name rule would select. The task payload has no entrypoint field,
  * so this text must not be read as proof the process started, that a stub wrote the files,
