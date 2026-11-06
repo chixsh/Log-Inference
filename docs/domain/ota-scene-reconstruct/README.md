@@ -1,6 +1,6 @@
 # OTA 有界场景重建（DRAFT 域材料）
 
-来源：系统软件架构师交接（2026-11-04）。状态：**DRAFT v1.2.3**（工作副本已含 §0.1 show-me 版式：`#` 一句结论+档打头、`## 路径（期望 vs 观测）` path diff、可选 stuck call-tree / fork tree、`### 时序` 置于 A 末；mermaid 硬语法仍为 v1.2.2：`Note over` 仅 1–2 参与方、主时间线 A 全覆盖、禁止裸 `#`、图必须可解析；以及 §7.2 feature-map 补丁；§7.1 压测补丁仍在其下，冲突时 §7.2 覆盖 §7.1）。
+来源：系统软件架构师交接（2026-11-04）。状态：**DRAFT v1.2.4**（工作副本是架构师交付文件的字节复制。§0.1 为正文/附录版式：`## 正文` 五段，可选 `### 要点时序图` 紧跟关键时间线、位于依据之前；`## 附录` 内字面 `##` 路径与 A–E、`## 下一包`；覆盖图在 `### 时序（完整）`。推理规则、§1–§7 与 V8–V10 相对 v1.2.3 未改。mermaid 硬语法仍为 v1.2.2。§7.1 压测补丁仍在其下，冲突时 §7.2 覆盖 §7.1）。
 
 ## SoT（客户拍板 2026-11-04）
 
@@ -12,11 +12,13 @@
 
 | 路径 | 说明 |
 |------|------|
-| `OTA-SCENE-RECONSTRUCT-SPEC-v1.md` | 核心规格副本 **DRAFT v1.2.3**：MSO / R-GAP（含 13–27）/ D-* / 置信度四维取 min；输出合同 A–E；§0.1 show-me `report.md`（`#` 结论+档、`## 路径（期望 vs 观测）`、A 末 `### 时序` 内嵌可解析 mermaid `sequenceDiagram`；`Note over` 仅 1–2 参与方）；§7.2 feature-map 补丁；V12 |
+| `OTA-SCENE-RECONSTRUCT-SPEC-v1.md` | 核心规格副本 **DRAFT v1.2.4**（字节复制，不在本仓改写）：MSO / R-GAP（含 13–27）/ D-* / 置信度四维取 min；输出合同 A–E；§0.1 正文/附录版式；§7.2 feature-map 补丁；V8–V12 |
 | `SPEC-v1.2-from-feature-map-delta.md` | v1.1→v1.2 差异单（客户 feature-map zip）。伴随文档，不是第二权威 |
 | `SPEC-v1.2.1-report-mermaid-delta.md` | v1.2→v1.2.1 差异单（`report.md` + mermaid · t1051）。伴随文档，不是第二权威 |
 | `SPEC-v1.2.2-mermaid-syntax-delta.md` | v1.2.1→v1.2.2 差异单（mermaid 硬语法）。伴随文档，不是第二权威 |
 | `SPEC-v1.2.3-show-me-report-delta.md` | v1.2.2→v1.2.3 差异单（`report.md` show-me 版式）。伴随文档，不是第二权威 |
+| `SPEC-v1.2.4-presentation-delta.md` | v1.2.3→v1.2.4 差异单（正文/附录版式）。伴随文档，不是第二权威 |
+| `report-v1.2.4-layout-skeleton.md` | v1.2.4 版式占位模板。不是真实报告，也不是生成证明 |
 | `samples/pv093/` | 禁言失败→progress0 重建报告（中+英证链）+ `report-show-me-skeleton-pv093.md`（v1.2.3 show-me 骨架样例） |
 | `samples/a19g/` | 60s 等待切任务卡住 |
 | `samples/blind1/` | 无问题描述盲样 + `dltparse.py`（二进制 DLT 无损 verbose） |

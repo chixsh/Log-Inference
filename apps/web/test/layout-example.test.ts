@@ -6,14 +6,57 @@ import { describe, expect, it } from "vitest";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const examples = path.join(root, "skills/ota-scene-reconstruct/examples");
 
+function fenceBody(markdown: string, heading: string): string {
+  const at = markdown.indexOf(heading);
+  const start = markdown.indexOf("```mermaid\n", at);
+  const end = markdown.indexOf("\n```", start + 10);
+  return markdown.slice(start + "```mermaid\n".length, end);
+}
+
+function edges(body: string): string[] {
+  return body
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.includes("->>") || line.includes("-->>") || line.startsWith("Note over "));
+}
+
+describe("v1.2.4 presentation wording stays consistent", () => {
+  const files = [
+    "skills/ota-scene-reconstruct/SKILL.md",
+    "skills/ota-scene-reconstruct/PROMPT-TEMPLATE.md",
+    "skills/ota-scene-reconstruct/GOLDEN.md",
+    "skills/ota-scene-reconstruct/RULES-INDEX.md",
+    "docs/report-format.md",
+  ].map((rel) => fs.readFileSync(path.join(root, rel), "utf8"));
+
+  it("names the key diagram ### 要点时序图 and keeps the v1.2.3 prompt fence keys", () => {
+    for (const text of files) {
+      expect(text).toContain("### 要点时序图");
+      expect(text).not.toMatch(/### 要点时序(?!图)/);
+    }
+    const prompt = files[1];
+    expect(prompt).toContain("Hard inequalities every run");
+    expect(prompt).toContain("cancel success ≠ IDLE");
+    expect(prompt).toContain("DRAFT v1.2.4");
+    expect(prompt).toContain("```text");
+    const skill = files[0];
+    expect(skill.indexOf("### 要点时序图")).toBeGreaterThan(skill.indexOf("### 关键时间线"));
+    expect(skill.indexOf("### 依据")).toBeGreaterThan(skill.indexOf("### 要点时序图"));
+  });
+});
+
 describe("hand-reflow of the same 8766 report", () => {
   const original = fs.readFileSync(path.join(examples, "a19g-8766-original.md"), "utf8");
   const preview = fs.readFileSync(path.join(examples, "a19g-8766-hand-reflow.md"), "utf8");
   const appendix = preview.split("<!--APPENDIX-START-->\n")[1].split("<!--APPENDIX-END-->\n")[0];
-  const business = preview.split("## 附录")[0];
+  const beforeAppendix = preview.split("## 附录")[0];
+  const prose = beforeAppendix
+    .split("## 正文")[1]
+    .replace(/```mermaid[\s\S]*?```/g, "");
 
-  it("keeps the appendix identical except the full-diagram heading", () => {
-    expect(appendix.replace("### 时序（完整）\n", "### 时序\n")).toBe(original);
+  it("keeps the evidence appendix identical except the full-diagram heading", () => {
+    const originalEvidence = original.slice(original.indexOf("## 路径（期望 vs 观测）"));
+    expect(appendix.replace("### 时序（完整）\n", "### 时序\n")).toBe(originalEvidence);
     expect(appendix).toContain("### 时序（完整）");
     expect(appendix).not.toContain("### 时序\n");
   });
@@ -35,19 +78,67 @@ describe("hand-reflow of the same 8766 report", () => {
     expect(appendix).toContain("**A9 · E1 不是切任务**");
     expect(appendix).toContain("participant IDC");
     expect(appendix).toContain("participant CSM");
+    expect(appendix).toContain("├─ D1 VP 态无 IDLE 出口                         MED");
+    expect(appendix).toContain("└─ D4 等待积压出队打乱切任务顺序                   LOW");
   });
 
-  it("puts plain body and one shorter diagram before the appendix", () => {
-    expect(preview.startsWith("# 人工版式示例")).toBe(true);
-    expect(business).toContain("### 结论");
-    expect(business).toContain("### 要点时序");
-    expect(business).not.toContain("R-GAP");
-    expect(business).not.toContain("E/X/C/K");
-    expect(business).not.toContain("H-CANCEL");
-    expect(business).not.toContain("D-ACCEPT");
-    expect(business).not.toContain("VEHICLEPACKAGE_TRANSFERRING");
-    expect(business).not.toContain("participant IDC");
-    expect(business).not.toContain("participant CSM");
+  it("uses one plain-language H1 and places the key diagram before 依据", () => {
+    const h1s = preview.split("\n").filter((line) => line.startsWith("# "));
+    expect(h1s).toEqual([
+      "# 新任务切到车上之后，主控接受了取消，但直到日志结束都没有回到空闲。 · HIGH",
+    ]);
+    expect(beforeAppendix).toContain(
+      "新任务 …8766 进入 VEHICLEPACKAGE_TRANSFERRING 后 cancel 被接受，UCM 至日志结束未回 IDLE，OTAC 持续 Waitting TransferState Idle / Current Transferring · HIGH",
+    );
+    const order = ["### 结论", "### 关键时间线", "### 要点时序图", "### 依据", "### 还不确定", "### 下一步"];
+    let pos = -1;
+    for (const heading of order) {
+      const at = beforeAppendix.indexOf(heading);
+      expect(at).toBeGreaterThan(pos);
+      pos = at;
+    }
+    expect(prose).not.toContain("R-GAP");
+    expect(prose).not.toContain("E/X/C/K");
+    expect(prose).not.toContain("H-CANCEL");
+    expect(prose).not.toContain("D-ACCEPT");
+    expect(prose).not.toContain("VEHICLEPACKAGE_TRANSFERRING");
+    expect(prose).not.toContain("participant IDC");
+    expect(prose).not.toContain("participant CSM");
     expect(preview.indexOf("## 追溯")).toBeGreaterThan(preview.indexOf("<!--APPENDIX-END-->"));
+    expect(preview.startsWith("> 人工版式示例")).toBe(true);
+  });
+
+  it("keeps key-diagram messages a strict subset with the same direction and meaning", () => {
+    const full = edges(fenceBody(appendix, "### 时序（完整）"));
+    const key = edges(fenceBody(beforeAppendix, "### 要点时序图"));
+    expect(key.length).toBeGreaterThan(0);
+    expect(key.length).toBeLessThan(full.length);
+    const fullParticipants = new Set(
+      fenceBody(appendix, "### 时序（完整）")
+        .split("\n")
+        .filter((line) => line.trim().startsWith("participant "))
+        .map((line) => line.trim().split(/\s+/)[1]),
+    );
+    const keyParticipants = fenceBody(beforeAppendix, "### 要点时序图")
+      .split("\n")
+      .filter((line) => line.trim().startsWith("participant "))
+      .map((line) => line.trim().split(/\s+/)[1]);
+    expect(new Set(keyParticipants).size).toBe(keyParticipants.length);
+    for (const name of keyParticipants) expect(fullParticipants.has(name)).toBe(true);
+    const used = new Set<number>();
+    for (const line of key) {
+      const hit = full.findIndex((source, index) => {
+        if (used.has(index)) return false;
+        const keyArrow = line.includes("Note over ") ? "Note over " : line.includes("-->>") ? "-->>" : "->>";
+        if (!source.includes(keyArrow)) return false;
+        const keyText = line.split(":").slice(1).join(":").trim();
+        const sourceText = source.split(":").slice(1).join(":").trim();
+        return sourceText.endsWith(keyText) && source.startsWith(line.slice(0, line.indexOf(":")));
+      });
+      expect(hit).toBeGreaterThanOrEqual(0);
+      used.add(hit);
+    }
+    const order = [...used];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 });

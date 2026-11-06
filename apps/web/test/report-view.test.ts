@@ -97,6 +97,7 @@ describe("U1 report display", () => {
     expect(isFullTimelineHeading(" 时序（完整） ")).toBe(true);
     expect(isFullTimelineHeading("时序")).toBe(false);
     expect(isFullTimelineHeading("要点时序")).toBe(false);
+    expect(isFullTimelineHeading("要点时序图")).toBe(false);
     expect(isFullTimelineHeading("A 硬事实")).toBe(false);
   });
 

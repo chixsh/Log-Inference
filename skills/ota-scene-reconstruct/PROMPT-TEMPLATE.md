@@ -1,6 +1,6 @@
 # ota-scene-reconstruct — 提示词模板（给 Log-Inference 落地）
 
-SoT：`ota-docs/arch` SPEC DRAFT v1.2.3。仓内工作副本：`skills/ota-scene-reconstruct/`。  
+SoT：`ota-docs/arch`。仓内工作副本是 `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md`（DRAFT v1.2.4，按架构师交付的字节复制）。技能正文在 `skills/ota-scene-reconstruct/`。  
 本文件是 **本技能自己的** description 段和首轮 execute 硬约束。Orchestrator 在 Create 时只读本文件，把 skill id、任务 description、IMPORT 行注入这两段，拼成一条 ACP `prompt`。不读取、不套用 `docs/Prompt-Templates.md`（那是 pstack 模板，与本技能无关）。本文件不是规格正文。
 
 ## V1 正确用法（不是 slash 命令）
@@ -60,7 +60,7 @@ taskId / campaign：{可见则填；不可见写「日志内未见」}
 ## 首轮 execute 提示词模板（Create 时由 Orchestrator 用作 ACP prompt 主干）
 
 ```text
-Load and follow skills/ota-scene-reconstruct/SKILL.md (spec working copy DRAFT v1.2.3; SoT remains ota-docs/arch). §7.2 overrides §7.1 which overrides earlier sections.
+Load and follow skills/ota-scene-reconstruct/SKILL.md (spec working copy DRAFT v1.2.4, byte-copied; SoT remains ota-docs/arch; epistemic sections unchanged from v1.2.3). §7.2 overrides §7.1 which overrides earlier sections.
 
 Inputs:
 - Task description is a hypothesis entrance only (R-GAP-15). Do not put customer wording into A until aligned to log state names.
@@ -73,9 +73,9 @@ Hard inequalities every run:
 4) blind / 无问题描述 → whole-case conclusion ≤ MED; task/campaign table first
 5) fail-then-success same function → do not grade HIGH off the success line alone
 
-Procedure: SKILL mandatory steps 0→7 (quality notes, task table, uptime preference, MSO, R-GAP/D-*, then A–E). Epistemic rules stay v1.2.3. Presentation order is the architect v1.2.4 decision.
-report.md: one H1 "# <verdict> · HIGH|MED|LOW", then the meta table, then ## 正文 with ### 结论, ### 关键时间线, ### 依据, ### 还不确定, ### 下一步 in plain language. Those five subsections must not contain R-GAP, H-, D-, or E/X/C/K, and must not explain with long raw state strings. Do not raise a grade above the H1.
-Optional ### 要点时序: at most one sequenceDiagram, and only if it is shorter than the coverage diagram. Every edge must already be in the coverage diagram. Do not invent a direct call by dropping an intermediate. Do not turn a same-window Note into ordered arrows. If nothing would be omitted, omit this fence. autonumber is optional and only numbers messages already in that fence. No activate/deactivate unless the coverage diagram already has them.
+Procedure: SKILL mandatory steps 0→7 (quality notes, task table, uptime preference, MSO, R-GAP/D-*, then A–E). Epistemic rules are the unchanged v1.2.3 sections inside the v1.2.4 copy. Presentation order is DRAFT v1.2.4 §0.1.
+report.md: one H1 "# <one sentence> · HIGH|MED|LOW" in plain language (the only H1; do not add a second H1 for a longer technical title). Then the meta table, then ## 正文 with ### 结论, ### 关键时间线, optional ### 要点时序图, ### 依据, ### 还不确定, ### 下一步. The five prose subsections must not contain R-GAP, H-, D-, or E/X/C/K, and must not explain with long raw state strings. Do not raise a grade above the H1. Put the verdict's scope in the meta note or the appendix, not in a second H1.
+Optional ### 要点时序图 sits immediately after ### 关键时间线 and before ### 依据. At most one sequenceDiagram. Participants may match the coverage diagram or be a subset. Messages and observations must be a strict subset. A short label must not change sender, receiver, direction, order, or meaning. Do not invent a direct call by dropping an intermediate. Do not turn a same-window Note into ordered arrows. If nothing would be omitted, omit this fence. autonumber is optional and only numbers messages already in that fence. No activate/deactivate unless the coverage diagram already has them.
 Then ## 附录. Inside it keep these literal ## headings, not demoted: ## 路径（期望 vs 观测） with the diff or the skip line "（无足够跳变对照，跳过 path diff）"; ## A 硬事实; ## B 推断; ## C 缺口; ## D 备选场景; ## E 天花板; ## 下一包.
 Coverage diagram: under ### 时序（完整）, after the A list and before ## B 推断. Exactly one sequenceDiagram, or the skip line "（无足够 A 硬事实时序，跳过 mermaid）". It covers main-timeline A facts; name omitted historical A ids before the fence. Note over: 1 or 2 actors only; no bare #; diagram must parse. Do not emit a second copy of this fence as the key-action diagram. Older reports that use ### 时序 for the coverage diagram stay valid.
 ```
