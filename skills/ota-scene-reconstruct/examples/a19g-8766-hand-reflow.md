@@ -4,7 +4,7 @@
 
 | 字段 | 值 |
 |------|-----|
-| taskId / 战役 | …8766，同一次任务的第四段 |
+| taskId / 战役 | 本次 …8766；同包其他任务仅作对照（详附录A） |
 | 时间窗 + 时区依据 | 2026-10-06 14:32–14:50（UTC+8） |
 | 模式 | 有题 |
 | 包内模块 | 车端客户端、主控、刷写、座舱 |
@@ -36,7 +36,7 @@ sequenceDiagram
     UCM-->>OtaClient: 进入车辆包传输
     OtaClient->>UCM: 发出取消
     UCM->>FA: 取消转到刷写
-    FA-->>UCM: 刷写这一步返回成功
+    FA-->>UCM: 取消接口返回成功
     UCM-->>OtaClient: 主控回复这次取消已接受
     Note over OtaClient,UCM: 仍在等空闲，当前还是传输中
     Note over UCM: 直到记录结束都没有回到空闲
@@ -229,7 +229,7 @@ E4 cancel 打在 VP 传输态
 
 ## 追溯
 
-要点图上的每句话都对应完整图里已经有的一条。端点、方向和先后跟那一条一样。白话不是新事实。`刷写这一步返回成功` 只是刷写侧那一次返回，不是整单取消已经完成。两条结束状态仍是 Note，不是新的调用，也不是原因。同一次日志里同时窗、没有先后的事件没有被改成箭头。没有省掉中间节点后另画一条直连。
+要点图上的每句话都对应完整图里已经有的一条。端点、方向和先后跟那一条一样。白话不是新事实。`取消接口返回成功`：请求返回成功，不代表取消流程已经结束。两条结束状态仍是 Note，不是新的调用，也不是原因。同一次日志里同时窗、没有先后的事件没有被改成箭头。没有省掉中间节点后另画一条直连。
 
 | 序 | 图上的话 | 证据 | 方向 | 完整图原句 |
 | --- | --- | --- | --- | --- |
@@ -238,7 +238,7 @@ E4 cancel 打在 VP 传输态
 | 3 | 进入车辆包传输 | A3 | UCM-->>OtaClient | `UCM-->>OtaClient: 14:45:07.073 TURN TO VEHICLEPACKAGE_TRANSFERRING TransferState 1` |
 | 4 | 发出取消 | A3 | OtaClient->>UCM | `OtaClient->>UCM: 14:45:07.253 StateCancelCallback` |
 | 5 | 取消转到刷写 | A3 | UCM->>FA | `UCM->>FA: 14:45:07.253 Cancel` |
-| 6 | 刷写这一步返回成功 | A3 | FA-->>UCM | `FA-->>UCM: 14:45:07.253 DoCancel success` |
+| 6 | 取消接口返回成功 | A3 | FA-->>UCM | `FA-->>UCM: 14:45:07.253 DoCancel success` |
 | 7 | 主控回复这次取消已接受 | A3 | UCM-->>OtaClient | `UCM-->>OtaClient: 14:45:07.255 SetDisableCampaign Success 调用Cancel成功` |
 | 8 | 仍在等空闲，当前还是传输中 | A4 | Note over OtaClient,UCM | `Note over OtaClient,UCM: A4 14:45:07.255 起 Waitting Idle / Current Transferring x306` |
 | 9 | 直到记录结束都没有回到空闲 | A4 | Note over UCM | `Note over UCM: A4 Getter 活动态 2 至 14:50:12 无 TURN TO IDLE` |

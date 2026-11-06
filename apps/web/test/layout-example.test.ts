@@ -95,7 +95,8 @@ describe("hand-reflow of the same 8766 report", () => {
     expect(side).toContain("R-GAP-15");
     expect(side).toContain("16299");
     expect(side).toContain("档位说明：HIGH 只覆盖本句的 UCM 未回 IDLE");
-    expect(beforeAppendix).toContain("| taskId / 战役 | …8766，同一次任务的第四段 |");
+    expect(beforeAppendix).toContain("| taskId / 战役 | 本次 …8766；同包其他任务仅作对照（详附录A） |");
+    expect(beforeAppendix).not.toContain("同一次任务");
     expect(beforeAppendix).toContain("| 时间窗 + 时区依据 | 2026-10-06 14:32–14:50（UTC+8） |");
     expect(beforeAppendix).toContain("| 模式 | 有题 |");
     expect(beforeAppendix).toContain("| 包内模块 | 车端客户端、主控、刷写、座舱 |");
@@ -158,8 +159,9 @@ describe("hand-reflow of the same 8766 report", () => {
       expect(hit).toBeGreaterThan(used.at(-1) ?? -1);
       used.push(hit);
       if (sourceLine.includes("DoCancel success")) {
-        expect(label).not.toMatch(/整单|整个任务|取消完成|取消已完成/);
-        expect(direction.startsWith("Note over")).toBe(false);
+        expect(label).toBe("取消接口返回成功");
+        expect(label).not.toMatch(/整单|整个任务|取消完成|取消已完成|刷写成功/);
+        expect(direction).toBe("FA-->>UCM");
       }
       if (direction.startsWith("Note over")) {
         expect(key[index].startsWith("Note over ")).toBe(true);
