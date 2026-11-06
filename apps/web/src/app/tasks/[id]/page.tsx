@@ -232,10 +232,17 @@ export default function LiveTaskPage() {
                 <div className="px-3 py-6 text-center text-xs text-faint">result.json appears when the agent finishes this turn.</div>
               )}
             </div>
-            <div className="px-3 py-2">
-              <Link href={`/tasks/${id}/result`} className="text-xs text-sky-300 hover:text-sky-200">
-                View full artifact (result.json) →
+            <div className="space-y-1 px-3 py-2">
+              <Link href={`/tasks/${id}/result`} className="block text-xs text-sky-300 hover:text-sky-200">
+                Open result (this task&apos;s report.md when it exists) →
               </Link>
+              {task?.artifacts.some((item) => item.filename === "report.md") ? (
+                <a className="block text-xs text-sky-300 hover:text-sky-200" href={`/api/v1/tasks/${id}/artifacts/report.md`}>
+                  Download report.md
+                </a>
+              ) : (
+                <p className="text-[11px] text-faint">report.md is not in this task&apos;s artifact list yet.</p>
+              )}
             </div>
           </section>
           <section className="rounded-xl border border-line bg-card p-3">
