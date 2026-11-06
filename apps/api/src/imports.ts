@@ -59,14 +59,16 @@ export interface ComposePromptOptions {
 
 const SKILL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const EXECUTE_HEADING = /首轮\s*execute|execute[-\s]?template/i;
+const UNRESOLVED_PLACEHOLDER = /\{[^{}\n]+\}/;
 
 /**
  * ACP prompt text. The skill package bytes are inlined from this project's `skills/` directory.
  * Skills without that file, or without a 首轮 execute / execute-template fence, stay
  * `userText` plus `IMPORT path=… bytes=… sha256=…` lines.
- * Create, when the fence exists, uses that file's description section plus the execute
- * fence as the spine, and injects the skill id, task description (hypothesis entrance,
- * R-GAP-15), and IMPORT lines.
+ * Create, when the fence exists, puts the skill id, the caller description, and that
+ * fence outside the package. The unfilled description template stays inside the package
+ * bytes and is not copied again as caller text. A fence that still has `{...}` placeholders
+ * is not copied outside. IMPORT lines follow.
  */
 export function composePrompt(userText: string, imports: ImportFile[], options?: ComposePromptOptions): string {
   const skillId = options?.skillId;
@@ -81,8 +83,7 @@ export function composePrompt(userText: string, imports: ImportFile[], options?:
       "Task description (hypothesis entrance only, R-GAP-15):",
       hypothesis.trim(),
     ];
-    if (template.description) parts.push("", template.description);
-    parts.push("", template.execute);
+    if (!UNRESOLVED_PLACEHOLDER.test(template.execute)) parts.push("", template.execute);
     spine = parts.join("\n");
   }
   try {
@@ -106,36 +107,9 @@ function appendImportLines(userText: string, imports: ImportFile[]): string {
   return `${userText}\n\n${lines.join("\n")}\n`;
 }
 
-const DESCRIPTION_HEADING = /描述模板|description(?:\s|-)?template/i;
-
 interface SkillPromptTemplate {
-  /** Body of the description section, including its heading, when the file has one. */
-  description: string | null;
   /** First-round execute fence (hard constraints). */
   execute: string;
-}
-
-/** Markdown from a matching heading through the line before the next same-or-higher heading. */
-function extractSection(markdown: string, headingRe: RegExp): string | null {
-  const lines = markdown.split(/\r?\n/);
-  let start = -1;
-  let level = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? "";
-    const heading = /^(#{1,6})\s+/.exec(line);
-    if (!heading) continue;
-    if (start < 0) {
-      if (headingRe.test(line)) {
-        start = i;
-        level = heading[1].length;
-      }
-      continue;
-    }
-    if (heading[1].length <= level) return lines.slice(start, i).join("\n").trim() || null;
-  }
-  if (start < 0) return null;
-  const text = lines.slice(start).join("\n").trim();
-  return text.length > 0 ? text : null;
 }
 
 /**
@@ -180,7 +154,7 @@ function readSkillTemplate(skillId: string, skillsRoot?: string): SkillPromptTem
     const markdown = fs.readFileSync(realFile, "utf8");
     const execute = extractExecuteTemplate(markdown);
     if (!execute) return null;
-    return { description: extractSection(markdown, DESCRIPTION_HEADING), execute };
+    return { execute };
   } catch {
     return null;
   }

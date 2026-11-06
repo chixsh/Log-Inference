@@ -6,6 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { selectAcpPrompt } from "../src/agent-adapter.mjs";
+import { composePrompt } from "../src/imports.js";
 import {
   defaultSkillsRoot,
   embedProjectSkill,
@@ -464,6 +465,107 @@ describe("fake ACP payloads", () => {
     fs.rmSync(host, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });
     fs.rmSync(workdir, { recursive: true, force: true });
+  });
+});
+
+const OTA_FILES = [
+  "skills/ota-scene-reconstruct/SKILL.md",
+  "skills/ota-scene-reconstruct/PROMPT-TEMPLATE.md",
+  "docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md",
+  "skills/ota-scene-reconstruct/RULES-INDEX.md",
+  "skills/ota-scene-reconstruct/GOLDEN.md",
+];
+const UNFILLED_DESCRIPTION = "无问题描述。请进入盲样模式";
+const PLACEHOLDER = /\{[^{}\n]+\}/;
+
+function callerText(prompt: string): string {
+  const at = prompt.lastIndexOf("<<<end project-skill");
+  const nl = prompt.indexOf("\n", at);
+  return nl < 0 ? "" : prompt.slice(nl + 1);
+}
+
+function assertPackageOnce(prompt: string, repo: string): void {
+  const rels = [...prompt.matchAll(/<<<project-file rel=(\S+)/g)].map((match) => match[1]);
+  expect(rels).toEqual(OTA_FILES);
+  expect(prompt.split(UNFILLED_DESCRIPTION).length - 1).toBe(1);
+  expect(prompt.split("{一句话症状").length - 1).toBe(1);
+  expect(prompt.split("## 描述模板（Create → description）").length - 1).toBe(1);
+  for (const rel of OTA_FILES) {
+    const disk = fs.readFileSync(path.join(repo, rel));
+    const sha = createHash("sha256").update(disk).digest("hex");
+    expect(prompt.split(`sha256=${sha}`).length - 1).toBeGreaterThan(0);
+    expect(prompt).toContain(disk.toString("utf8").slice(0, 80));
+  }
+}
+
+function assertNoUnfilledCaller(prompt: string, user: string, executeOutside: boolean): void {
+  const caller = callerText(prompt);
+  const bound = prompt.slice(0, prompt.lastIndexOf("<<<end project-skill"));
+  expect(caller).toContain(user);
+  expect(caller).not.toContain("## 描述模板");
+  expect(caller).not.toContain("{一句话症状");
+  expect(caller).not.toContain(UNFILLED_DESCRIPTION);
+  expect(caller).not.toMatch(PLACEHOLDER);
+  expect(bound).toContain("{一句话症状");
+  expect(bound).toContain(UNFILLED_DESCRIPTION);
+  if (executeOutside) {
+    expect(caller).toContain("Hard inequalities every run:");
+    expect(caller).toContain("Task description (hypothesis entrance only, R-GAP-15):");
+  }
+}
+
+describe("create composition leaves the unfilled description template inside the package", () => {
+  it("emits create and first blank prompts without outside placeholders for grok and qoder", async () => {
+    const skills = defaultSkillsRoot();
+    const repo = path.dirname(skills);
+    const host = fs.mkdtempSync(path.join(os.tmpdir(), "vtask-compose-host-"));
+    const workdir = fs.mkdtempSync(path.join(os.tmpdir(), "vtask-compose-work-"));
+    const user = "禁言失败后进度一直 0";
+    const created = composePrompt(user, [], { skillId: "ota-scene-reconstruct", phase: "create" });
+    const follow = composePrompt("请补一份 OTAM 日志", [], {
+      skillId: "ota-scene-reconstruct",
+      phase: "execute",
+    });
+    const blank = composePrompt(" ", [], {
+      skillId: "ota-scene-reconstruct",
+      phase: "execute",
+      emptyPromptHypothesis: user,
+    });
+    const laterBlank = composePrompt("", [], { skillId: "ota-scene-reconstruct", phase: "execute" });
+    try {
+      for (const backend of ["grok", "qoder"] as const) {
+        const result = await runAdapter({
+          backend,
+          skills,
+          skill: "ota-scene-reconstruct",
+          prompts: [created, follow, blank, laterBlank],
+          cwd: host,
+          workdir,
+        });
+        expect(result.code).toBe(0);
+        const sent = promptsOf(result.rpc);
+        expect(sent).toHaveLength(4);
+        expect(sent[0]).toBe(created);
+        expect(sent[2]).toBe(blank);
+        assertNoUnfilledCaller(sent[0] ?? "", user, true);
+        assertNoUnfilledCaller(sent[2] ?? "", user, true);
+        assertPackageOnce(sent[0] ?? "", repo);
+        assertPackageOnce(sent[2] ?? "", repo);
+        assertNoUnfilledCaller(sent[1] ?? "", "请补一份 OTAM 日志", false);
+        assertPackageOnce(sent[1] ?? "", repo);
+        const laterCaller = callerText(sent[3] ?? "");
+        expect(laterCaller).not.toContain("## 描述模板");
+        expect(laterCaller).not.toContain(UNFILLED_DESCRIPTION);
+        expect(laterCaller).not.toMatch(PLACEHOLDER);
+        assertPackageOnce(sent[3] ?? "", repo);
+        expect(sent[0]).not.toContain("/poteto-mode");
+        expect(sent[0]).not.toContain("/pstack:poteto-mode");
+        expect(sent[0]).not.toContain("/verify-");
+      }
+    } finally {
+      fs.rmSync(host, { recursive: true, force: true });
+      fs.rmSync(workdir, { recursive: true, force: true });
+    }
   });
 });
 
