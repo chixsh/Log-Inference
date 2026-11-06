@@ -93,7 +93,7 @@ describe("http api", () => {
 
     const listed = await stack.app.inject({
       method: "GET",
-      url: "/api/v1/tasks?status=completed&skill=verify-ota-flow",
+      url: "/api/v1/tasks?status=completed&skill=ota-scene-reconstruct",
     });
     expect(listed.statusCode).toBe(200);
     expect(listed.json().items).toEqual([

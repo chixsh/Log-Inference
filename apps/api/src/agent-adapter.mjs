@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import { defaultSkillsRoot, embedProjectSkill, loadProjectSkillPackage } from "./project-skill.mjs";
 
 // The orchestrator speaks one JSON object per line. Grok and Qoder speak ACP JSON-RPC.
 // This process is the line-protocol peer and the ACP client.
@@ -22,6 +23,15 @@ if (isMain && (!taskId || !containerId || !skill || !modelId || !workdir || !bac
   process.stderr.write("agent adapter missing required environment\n");
   process.exit(2);
 }
+const skillsRoot = process.env.AGENT_SKILLS_ROOT || defaultSkillsRoot();
+if (isMain) {
+  try {
+    loadProjectSkillPackage(skill, skillsRoot);
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exit(2);
+  }
+}
 
 function bin(envName, fallback) {
   const fromEnv = process.env[envName];
@@ -30,59 +40,12 @@ function bin(envName, fallback) {
   return path.basename(fallback, ".exe");
 }
 
-const templatePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../docs/Prompt-Templates.md");
-
-function templateBody() {
-  const raw = fs.readFileSync(templatePath, "utf8");
-  const fenced = raw.match(/```\r?\n([\s\S]*?)```/);
-  if (!fenced) throw new Error("Prompt template has no fenced body");
-  return fenced[1].replace(/\s+$/, "");
-}
-
-function skillOwnsPromptTemplate(skillName, skillsRoot) {
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(String(skillName ?? ""))) return false;
-  const root = path.resolve(
-    skillsRoot ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../skills"),
-  );
-  const file = path.resolve(root, skillName, "PROMPT-TEMPLATE.md");
-  if (!file.startsWith(root + path.sep)) return false;
-  try {
-    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
-    const realRoot = fs.realpathSync(root);
-    const realSkillDir = fs.realpathSync(path.join(root, skillName));
-    const realFile = fs.realpathSync(file);
-    return realSkillDir.startsWith(realRoot + path.sep) && realFile.startsWith(realSkillDir + path.sep);
-  } catch {
-    return false;
-  }
-}
-
 /**
- * First ACP turn. A skill that ships `skills/<id>/PROMPT-TEMPLATE.md` already had that
- * file composed by the orchestrator — send it unchanged. Do not wrap it with
- * `docs/Prompt-Templates.md`. Skills without that file keep the existing adapter prompt.
+ * Every ACP turn. The text includes the project skill package bytes.
+ * Host slash templates are not applied.
  */
-export function selectAcpPrompt({ backend, skillName, text, skillsRoot, firstTurn }) {
-  const raw = String(text ?? "");
-  if (!firstTurn) return raw;
-  if (skillOwnsPromptTemplate(skillName, skillsRoot)) return raw;
-  return buildAcpPrompt({ backend, skillName, text: raw });
-}
-
-export function buildAcpPrompt({ backend, skillName, text }) {
-  const imports = [];
-  const description = [];
-  for (const line of String(text ?? "").split(/\r?\n/)) {
-    const found = line.match(/^IMPORT path=(.*?) bytes=/);
-    if (found) imports.push(found[1]);
-    else description.push(line);
-  }
-  const mainSkill = backend === "qoder" ? "/pstack:poteto-mode" : "/poteto-mode";
-  return templateBody()
-    .replaceAll("[ 主技能 ]", mainSkill)
-    .replaceAll("/[技能]", `/${skillName}`)
-    .replaceAll("[ 日志文件路径 ]", imports.join("\n"))
-    .replaceAll("[ PR 问题描述 ]", description.join("\n").trim());
+export function selectAcpPrompt({ skillName, text, skillsRoot: root }) {
+  return embedProjectSkill(String(text ?? ""), skillName, root ?? skillsRoot);
 }
 
 function launch() {

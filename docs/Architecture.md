@@ -85,7 +85,7 @@ sequenceDiagram
     Orch-->>User: 返回 task_id + container_id
 ```
 
-当 `skills/<skill-id>/PROMPT-TEMPLATE.md` 含标题为「首轮 execute」或 `execute-template` 的围栏时，Orchestrator 在 create 时只用该文件作第一条 ACP `prompt` 的主干：描述段加上首轮 execute 硬约束，并注入 skill id、任务 description（假设入口，R-GAP-15）以及 `IMPORT path=… bytes=… sha256=…` 行。没有该文件的技能仍把 description（有导入时再追加 IMPORT 行）原样下发。这条路径不读取 `docs/Prompt-Templates.md`。继续执行仍接受调用方自己的 `prompt` 并追加本轮 IMPORT。请求/响应形状不变。V1 stub 只记录 skill id，不加载、不执行 `SKILL.md`。
+Catalog 只列出本仓库 `skills/` 下能读通的包。Create 和之后每一次 execute 都重新读取该包，把 `SKILL.md`、`PROMPT-TEMPLATE.md`，以及这两份正文点名的项目规则/索引/报告形状，放进 ACP `prompt` 的正文里，再附上调用方文本和 `IMPORT` 行。缺文件、越出仓库或符号链接指向仓库外时，在发出 prompt 之前失败。不套用 `docs/Prompt-Templates.md` 的 slash 模板。请求/响应形状不变。V1 stub 只记录 skill id，不执行 `SKILL.md`。包的 sha256 是这次读到的字节，不是模型已经打开文件的证据。仓库没有记录后端的载荷上限，因此默认不截断。
 
 ### 7.2 继续执行指令
 

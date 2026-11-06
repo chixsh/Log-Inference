@@ -21,7 +21,7 @@ describe("idle reclaim", () => {
 
   it("destroys the container after the idle window and then rejects execute", async () => {
     stack = makeStack();
-    const created = await stack.orch.create({ ...SAMPLE_TASK, timeout_minutes: 1, skill: "verify-repro-steps" });
+    const created = await stack.orch.create({ ...SAMPLE_TASK, timeout_minutes: 1, skill: "ota-scene-reconstruct" });
     await waitFor(() => stack.store.getTask(created.task_id)?.busy === false);
     const pid = stack.store.getContainer(created.task_id)?.pid ?? -1;
     expect(pid).toBeGreaterThan(0);

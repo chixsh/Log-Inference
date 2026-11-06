@@ -69,7 +69,7 @@ CREATE_BODY="$(mktemp)"
 curl -sf -o "${CREATE_BODY}" -w "" \
   -X POST "${API}/tasks" \
   -H "content-type: application/json" \
-  -d '{"description":"Device fails to install OTA package on reboot.\n[OTA] Verification failed: signature mismatch","skill":"verify-ota-flow","model":"qwen3-72b-instruct","timeout_minutes":30}'
+  -d '{"description":"Device fails to install OTA package on reboot.\n[OTA] Verification failed: signature mismatch","skill":"ota-scene-reconstruct","model":"qwen3-72b-instruct","timeout_minutes":30}'
 TASK_ID="$(pick 'j.task_id' < "${CREATE_BODY}")"
 CONTAINER_ID="$(pick 'j.container_id' < "${CREATE_BODY}")"
 CREATED_STATUS="$(pick 'j.status' < "${CREATE_BODY}")"
@@ -279,7 +279,7 @@ for slot in 1 2 3 4; do
   curl -sf -o "${SLOT_BODY}" \
     -X POST "${API}/tasks" \
     -H "content-type: application/json" \
-    -d "{\"description\":\"retain slot ${slot}\",\"skill\":\"verify-ota-flow\",\"model\":\"qwen3-32b-instruct\"}"
+    -d "{\"description\":\"retain slot ${slot}\",\"skill\":\"ota-scene-reconstruct\",\"model\":\"qwen3-32b-instruct\"}"
   RETAIN_IDS+=("$(pick 'j.task_id' < "${SLOT_BODY}")")
   rm -f "${SLOT_BODY}"
 done

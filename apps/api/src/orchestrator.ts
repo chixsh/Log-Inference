@@ -6,7 +6,6 @@ import {
   ExecuteRequestSchema,
   StopRequestSchema,
   getModel,
-  getSkill,
   type Artifact,
   type ExecuteResponse,
   type StageStatus,
@@ -37,6 +36,7 @@ import { ModelProviderLayer } from "./model-provider.js";
 import { MemoryStore } from "./store.js";
 import type { ImportFile } from "@vtask/shared";
 import { composePrompt, commitStagedImport, lookupImport, type StagedImport } from "./imports.js";
+import { loadProjectSkillPackage, ProjectSkillError } from "./project-skill.mjs";
 import { assertSafeFilename } from "./sandbox.js";
 import { zipStore } from "./zip.js";
 
@@ -72,8 +72,11 @@ export class Orchestrator {
 
   private async createUnlocked(input: unknown, staged?: StagedImport): Promise<TaskCreatedResponse> {
     const body = CreateTaskRequestSchema.parse(input);
-    if (!getSkill(body.skill)) {
-      throw new HttpError(400, "bad_request", `Unknown skill: ${body.skill}`);
+    try {
+      loadProjectSkillPackage(body.skill, this.config.skillsRoot);
+    } catch (error) {
+      if (error instanceof ProjectSkillError) throw new HttpError(400, "bad_request", error.message);
+      throw error;
     }
     const model = getModel(body.model);
     if (!model) {
@@ -173,6 +176,7 @@ export class Orchestrator {
     const promptText = composePrompt(body.description, attached, {
       skillId: body.skill,
       phase: "create",
+      skillsRoot: this.config.skillsRoot,
     });
     try {
       this.runtime.send(taskId, { type: "prompt", id: executionId, text: promptText });
@@ -216,12 +220,19 @@ export class Orchestrator {
       });
     }
 
+    try {
+      loadProjectSkillPackage(task.skill, this.config.skillsRoot);
+    } catch (error) {
+      if (error instanceof ProjectSkillError) throw new HttpError(400, "bad_request", error.message);
+      throw error;
+    }
     const attached: ImportFile[] = [];
     if (staged) attached.push(await commitStagedImport(mapping.workdir, staged));
     if (body.import_filename) attached.push(lookupImport(mapping.workdir, body.import_filename));
     const promptText = composePrompt(body.prompt, attached, {
       skillId: task.skill,
       phase: "execute",
+      skillsRoot: this.config.skillsRoot,
       emptyPromptHypothesis: task.execution_count <= 1 ? task.description : undefined,
     });
 

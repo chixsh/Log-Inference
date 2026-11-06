@@ -8,6 +8,8 @@ export interface AppConfig {
   defaultTimeoutMinutes: number;
   idleCheckIntervalMs: number;
   maxContainers: number;
+  /** Override for tests. Production leaves this unset and uses the repository `skills/` directory. */
+  skillsRoot?: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {

@@ -26,7 +26,9 @@ export interface TestStack {
   close: () => Promise<void>;
 }
 
-export function makeStack(overrides?: Partial<Pick<AppConfig, "maxContainers" | "defaultTimeoutMinutes">>): TestStack {
+export function makeStack(
+  overrides?: Partial<Pick<AppConfig, "maxContainers" | "defaultTimeoutMinutes" | "skillsRoot">>,
+): TestStack {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vtask-"));
   const clock = new ManualClock(Date.parse("2026-11-02T00:00:00.000Z"));
   const store = new MemoryStore();
@@ -37,6 +39,7 @@ export function makeStack(overrides?: Partial<Pick<AppConfig, "maxContainers" | 
     dataDir: dir,
     maxContainers: overrides?.maxContainers ?? 8,
     defaultTimeoutMinutes: overrides?.defaultTimeoutMinutes ?? loadConfig({}).defaultTimeoutMinutes,
+    skillsRoot: overrides?.skillsRoot,
   };
   const orch = new Orchestrator(store, models, runtime, clock, config);
   const reaper = new IdleReaper(orch, clock);
@@ -69,6 +72,6 @@ export async function waitFor(predicate: () => boolean | Promise<boolean>, ms = 
 
 export const SAMPLE_TASK = {
   description: "Device fails to install OTA package on reboot.\n[OTA] Verification failed: signature mismatch",
-  skill: "verify-ota-flow",
+  skill: "ota-scene-reconstruct",
   model: "qwen3-72b-instruct",
 };
