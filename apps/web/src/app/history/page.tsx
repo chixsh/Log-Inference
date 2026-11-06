@@ -3,7 +3,7 @@
 import { RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { TaskListResponse, TaskStatus } from "@vtask/shared";
+import type { DeleteTaskResponse, TaskListResponse, TaskStatus } from "@vtask/shared";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { displayTaskId, formatUtc, statusClass } from "@/lib/format";
@@ -24,6 +24,7 @@ export default function HistoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setAppliedQuery(query.trim()), 250);
@@ -54,12 +55,33 @@ export default function HistoryPage() {
     };
   }, [status, appliedQuery, refreshKey]);
 
+  async function removeTask(taskId: string) {
+    setDeletingId(taskId);
+    setError(null);
+    try {
+      await api<DeleteTaskResponse>(`/api/v1/tasks/${taskId}`, { method: "DELETE" });
+      setData((current) => {
+        if (!current) return current;
+        const items = current.items.filter((item) => item.task_id !== taskId);
+        if (items.length === current.items.length) return current;
+        return { ...current, total: Math.max(0, current.total - 1), items };
+      });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not delete task");
+      setRefreshKey((value) => value + 1);
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-4 px-4 py-6 md:px-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Task History</h1>
-          <p className="mt-1 text-sm text-muted">Filter by status or search a task id, skill, model, or description.</p>
+          <p className="mt-1 text-sm text-muted">
+            Filter by status or search a task id, skill, model, or description. Only the latest 3 tasks are kept.
+          </p>
         </div>
         <Button
           type="button"
@@ -151,6 +173,15 @@ export default function HistoryPage() {
                         <Link className="text-muted hover:text-text" href={`/tasks/${item.task_id}/result`}>
                           Result
                         </Link>
+                        <button
+                          type="button"
+                          className="text-red-300 hover:text-red-200 disabled:opacity-50"
+                          disabled={deletingId === item.task_id}
+                          aria-label={`Delete ${displayTaskId(item.task_id)}`}
+                          onClick={() => void removeTask(item.task_id)}
+                        >
+                          {deletingId === item.task_id ? "Deleting…" : "Delete"}
+                        </button>
                       </div>
                     </td>
                   </tr>

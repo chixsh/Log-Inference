@@ -272,4 +272,56 @@ curl -sf -X POST "${API}/tasks/${IMPORT_TASK}/stop" -H "content-type: applicatio
 rm -f "${LOG_FILE}"
 echo "smoke: large-log ingest PASS"
 
+echo "smoke: retain 3 and delete"
+RETAIN_IDS=()
+for slot in 1 2 3 4; do
+  SLOT_BODY="$(mktemp)"
+  curl -sf -o "${SLOT_BODY}" \
+    -X POST "${API}/tasks" \
+    -H "content-type: application/json" \
+    -d "{\"description\":\"retain slot ${slot}\",\"skill\":\"verify-ota-flow\",\"model\":\"qwen3-32b-instruct\"}"
+  RETAIN_IDS+=("$(pick 'j.task_id' < "${SLOT_BODY}")")
+  rm -f "${SLOT_BODY}"
+done
+RETAIN_LIST="$(curl -sf "${API}/tasks?page_size=100&sort=created_at")"
+RETAIN_TOTAL="$(printf '%s' "${RETAIN_LIST}" | pick 'j.total')"
+echo "smoke: after 4 creates, list total ${RETAIN_TOTAL}"
+[[ "${RETAIN_TOTAL}" == "3" ]]
+printf '%s' "${RETAIN_LIST}" | grep -q "${RETAIN_IDS[1]}"
+printf '%s' "${RETAIN_LIST}" | grep -q "${RETAIN_IDS[2]}"
+printf '%s' "${RETAIN_LIST}" | grep -q "${RETAIN_IDS[3]}"
+if printf '%s' "${RETAIN_LIST}" | grep -q "${RETAIN_IDS[0]}"; then
+  echo "smoke: oldest task ${RETAIN_IDS[0]} was still listed" >&2
+  exit 1
+fi
+if [[ -n "${DATA_DIR}" ]]; then
+  if [[ -e "${DATA_DIR}/${RETAIN_IDS[0]}" ]]; then
+    echo "smoke: oldest workdir was not purged" >&2
+    exit 1
+  fi
+  mkdir -p "${DATA_DIR}/${RETAIN_IDS[3]}/imports"
+  echo "report body" > "${DATA_DIR}/${RETAIN_IDS[3]}/report.md"
+  echo "import body" > "${DATA_DIR}/${RETAIN_IDS[3]}/imports/bug.log"
+fi
+DELETE_BODY="$(curl -sf -X DELETE "${API}/tasks/${RETAIN_IDS[3]}")"
+[[ "$(printf '%s' "${DELETE_BODY}" | pick 'j.deleted')" == "true" ]]
+[[ "$(printf '%s' "${DELETE_BODY}" | pick 'j.task_id')" == "${RETAIN_IDS[3]}" ]]
+AFTER_DELETE="$(curl -sf "${API}/tasks?page_size=100&sort=created_at")"
+[[ "$(printf '%s' "${AFTER_DELETE}" | pick 'j.total')" == "2" ]]
+if printf '%s' "${AFTER_DELETE}" | grep -q "${RETAIN_IDS[3]}"; then
+  echo "smoke: deleted task still listed" >&2
+  exit 1
+fi
+DELETE_STATUS="$(curl -s -o /dev/null -w "%{http_code}" "${API}/tasks/${RETAIN_IDS[3]}")"
+echo "smoke: get after delete -> ${DELETE_STATUS}"
+[[ "${DELETE_STATUS}" == "404" ]]
+if [[ -n "${DATA_DIR}" ]]; then
+  if [[ -e "${DATA_DIR}/${RETAIN_IDS[3]}" ]]; then
+    echo "smoke: deleted workdir still present" >&2
+    exit 1
+  fi
+  [[ -f "${DATA_DIR}/${RETAIN_IDS[1]}/config.toml" ]]
+fi
+echo "smoke: retain-3 and delete PASS"
+
 echo "smoke: PASS"

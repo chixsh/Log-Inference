@@ -29,6 +29,8 @@ pnpm dev
 
 The web app proxies `/api/v1` to the API, so the browser only needs the web port.
 
+Task history keeps the newest 3 tasks. `DELETE /api/v1/tasks/{task_id}` removes that task and its workdir (`imports/`, `report.md`, and the other files under `DATA_DIR/<task_id>/`). Creating a task when 3 are already stored purges the oldest the same way, whether the task is still running or already stopped.
+
 Useful environment variables for the API:
 
 | Variable | Default | Purpose |

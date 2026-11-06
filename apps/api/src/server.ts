@@ -133,6 +133,11 @@ export function buildApp(orchestrator: Orchestrator, options?: { logger?: boolea
     });
   });
 
+  app.delete("/api/v1/tasks/:task_id", async (request) => {
+    const { task_id: taskId } = request.params as { task_id: string };
+    return orchestrator.delete(taskId);
+  });
+
   app.get("/api/v1/tasks/:task_id", async (request) => {
     const { task_id: taskId } = request.params as { task_id: string };
     const query = request.query as Record<string, string | undefined>;

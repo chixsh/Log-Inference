@@ -256,6 +256,15 @@ export const StopResponseSchema = z.object({
 });
 export type StopResponse = z.infer<typeof StopResponseSchema>;
 
+export const DeleteTaskResponseSchema = z.object({
+  task_id: z.string().uuid(),
+  deleted: z.literal(true),
+});
+export type DeleteTaskResponse = z.infer<typeof DeleteTaskResponseSchema>;
+
+/** History keeps this many tasks. Creating another purges the oldest. */
+export const MAX_RETAINED_TASKS = 3;
+
 export const CatalogSchema = z.object({
   skills: z.array(
     z.object({
