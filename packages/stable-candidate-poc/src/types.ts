@@ -90,6 +90,7 @@ export interface SemanticProjection {
   full_check_pass: false;
   cross_module_precedence_edges: [];
   weak_domains: { key: string; root_ids: string[] }[];
+  install_pairing_ambiguous: { response: string; candidates: string[] }[];
 }
 
 export interface SemanticRoot {

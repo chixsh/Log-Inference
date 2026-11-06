@@ -30,6 +30,7 @@ interface Hit {
   neqActivity: boolean;
   role: "request" | "response" | "other";
   responseClass: "accept" | "reject" | "unclassified" | "none";
+  candidateRequestIds?: string[];
 }
 
 interface Evidence {
@@ -112,7 +113,8 @@ export function GenerateCandidates(
   const hidden = records.length - visible.length;
 
   const classified = classify(visible);
-  const hits = pairInstall(classified);
+  const paired = pairInstall(classified);
+  const hits = paired.hits;
   const built = discover(hits, classified.unclassified);
   const admitted = admit(built.roots, explicitScope);
   const nodes = ["H-INSTALL", "H-INSTALL-IFACE"];
@@ -141,7 +143,7 @@ export function GenerateCandidates(
     qualityBase.terminal_observed &&
     qualityBase.open_activity_count === 0 &&
     admitted.roots.some((root) => root.kind === "ActivityEpisode" && root.status === "BOUND");
-  const semantic = sealSemantic(expanded, admitted.roots, built.markers);
+  const semantic = sealSemantic(expanded, admitted.roots, built.markers, paired.ambiguous);
   const run = {
     run_input_digest: digestOf({
       files: parsed.map((item) => ({ sha256: item.sha256, bytes: item.file.bytes.length })).sort((a, b) => a.sha256.localeCompare(b.sha256)),
@@ -234,8 +236,8 @@ function extractTargets(payload: string): string[] {
     const target = normNodeAddress(match[1]);
     if (target) found.add(target);
   }
-  const ta = payload.match(/\bta:\s*(0x[0-9a-fA-F]+)/u)?.[1];
-  const target = normTarget(ta);
+  const addressField = payload.includes("ReceiveProxyMessage") ? /\bsa:\s*(0x[0-9a-fA-F]+)/u : /\bta:\s*(0x[0-9a-fA-F]+)/u;
+  const target = normTarget(payload.match(addressField)?.[1]);
   if (target) found.add(target);
   return [...found].sort();
 }
@@ -246,36 +248,66 @@ function cleanToken(value: string | undefined): string | undefined {
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
-function pairInstall(classified: { hits: Hit[]; unclassified: TextRecord[] }): Hit[] {
-  const stacks = new Map<string, Hit[]>();
+function pairInstall(classified: { hits: Hit[]; unclassified: TextRecord[] }): {
+  hits: Hit[];
+  ambiguous: { response: string; candidates: string[] }[];
+} {
+  const open = new Map<string, Hit[]>();
   const ordered = [...classified.hits].sort((a, b) => byProgramOrder(a.record, b.record) || a.predicate.id.localeCompare(b.predicate.id));
   const out: Hit[] = [];
+  const ambiguous: { response: string; candidates: string[] }[] = [];
   for (const hit of ordered) {
     if (hit.role === "request") {
       const key = pairKey(hit);
-      const stack = stacks.get(key) ?? [];
-      stack.push(hit);
-      stacks.set(key, stack);
+      const pending = open.get(key) ?? [];
+      pending.push(hit);
+      open.set(key, pending);
       out.push(hit);
       continue;
     }
     if (hit.role === "response") {
-      const stack = stacks.get(pairKey(hit));
-      const request = stack?.pop();
-      if (request) {
-        hit.taskId ??= request.taskId;
-        if (hit.targets.length === 0) hit.targets = [...request.targets];
-        hit.activityId ??= request.activityId;
-        const attempt = `${request.record.occurrence}`;
-        hit.attemptId = attempt;
-        request.attemptId = attempt;
+      const pending = open.get(pairKey(hit)) ?? [];
+      const owned = hasOwnInstallCorrelator(hit);
+      const pool = owned ? pending.filter((request) => installCorrelatorMatches(hit, request)) : pending;
+      if (pool.length === 1) {
+        const request = pool[0];
+        if (request) {
+          bindInstallResponse(hit, request);
+          const index = pending.indexOf(request);
+          if (index >= 0) pending.splice(index, 1);
+        }
+      } else if (pool.length > 1) {
+        const candidates = pool.map((request) => request.record.occurrence).sort();
+        hit.candidateRequestIds = candidates;
+        ambiguous.push({ response: hit.record.occurrence, candidates });
       }
       out.push(hit);
       continue;
     }
     out.push(hit);
   }
-  return out.flatMap(splitTargets);
+  return { hits: out.flatMap(splitTargets), ambiguous };
+}
+
+function hasOwnInstallCorrelator(hit: Hit): boolean {
+  return Boolean(hit.activityId || hit.taskId || hit.targets.length > 0 || hit.attemptId);
+}
+
+function installCorrelatorMatches(response: Hit, request: Hit): boolean {
+  if (response.activityId && response.activityId !== request.activityId) return false;
+  if (response.taskId && response.taskId !== request.taskId) return false;
+  if (response.attemptId && request.attemptId && response.attemptId !== request.attemptId) return false;
+  if (response.targets.length > 0 && !response.targets.some((target) => request.targets.includes(target))) return false;
+  return true;
+}
+
+function bindInstallResponse(response: Hit, request: Hit): void {
+  response.taskId ??= request.taskId;
+  if (response.targets.length === 0) response.targets = [...request.targets];
+  response.activityId ??= request.activityId;
+  const attempt = request.record.occurrence;
+  response.attemptId = attempt;
+  request.attemptId = attempt;
 }
 
 function pairKey(hit: Hit): string {
@@ -484,7 +516,7 @@ function attach(root: Root, hit: Hit): void {
   }
 }
 
-function admit(roots: Root[], scope: ExplicitScope | undefined): { roots: Root[]; rejected: string[]; unobserved: { task: string; target: string | null }[] } {
+function admit(roots: Root[], scope: ExplicitScope | undefined): { roots: Root[]; rejected: string[]; unobserved: { task: string | null; target: string | null }[] } {
   const rejected: string[] = [];
   const kept = roots.filter((root) => {
     if (scope?.tasks && root.task && !scope.tasks.includes(root.task)) {
@@ -497,19 +529,32 @@ function admit(roots: Root[], scope: ExplicitScope | undefined): { roots: Root[]
     }
     return true;
   });
-  const unobserved: { task: string; target: string | null }[] = [];
-  for (const task of scope?.tasks ?? []) {
-    const seen = kept.some((root) => root.task === task);
-    if (seen) continue;
-    const targets = scope?.targets?.length ? scope.targets : [null];
-    for (const target of targets) unobserved.push({ task, target });
+  const unobserved: { task: string | null; target: string | null }[] = [];
+  const tasks = scope?.tasks ?? [];
+  const targets = scope?.targets ?? [];
+  if (tasks.length > 0 && targets.length > 0) {
+    for (const task of tasks) {
+      for (const target of targets) {
+        const seen = kept.some((root) => root.task === task && root.targets.includes(target));
+        if (!seen) unobserved.push({ task, target });
+      }
+    }
+  } else {
+    for (const task of tasks) {
+      if (kept.some((root) => root.task === task)) continue;
+      unobserved.push({ task, target: null });
+    }
+    for (const target of targets) {
+      if (kept.some((root) => root.targets.includes(target))) continue;
+      unobserved.push({ task: null, target });
+    }
   }
   return { roots: kept, rejected, unobserved };
 }
 
 function instantiateSlots(
   roots: Root[],
-  unobserved: { task: string; target: string | null }[],
+  unobserved: { task: string | null; target: string | null }[],
   nodes: string[],
   config: RunConfig,
 ): Slot[] {
@@ -726,10 +771,12 @@ function evaluateSlot(
   const request = counts.RealFlashRequest ?? 0;
   const session = counts.EcuProgSession ?? 0;
   const initiated = counts.InitiatedInFa ?? 0;
-  const uds = counts.Uds2103Actual ?? 0;
+  const udsRequest = counts.Uds2103Request ?? 0;
+  const udsResponse = counts.Uds2103Response ?? 0;
+  const closed = flashClosure(slot);
   if (slot.node === "H-INSTALL") {
-    const alpha = accept > 0 && (request > 0 || session > 0);
-    const beta = slot.targetClass === "NON_CCU" && initiated > 0 && uds > 0;
+    const alpha = closed.alpha;
+    const beta = closed.beta;
     if (slot.targetClass === "CCU") {
       gates.add("RULE_GAP:CCU-H-INSTALL-UDS");
       detections.add(`RULE_GAP:CCU-H-INSTALL-UDS:${slot.id}`);
@@ -738,11 +785,13 @@ function evaluateSlot(
       gates.add("R-GAP-02");
       detections.add(`D-SILENCE:ACCEPT:${slot.root.id}:${slot.target ?? "-"}`);
     }
-    if (initiated > 0 && uds === 0) detections.add(`D-SILENCE:INITIATED:${slot.root.id}:${slot.target ?? "-"}`);
+    if (initiated > 0 && udsRequest === 0 && udsResponse === 0) {
+      detections.add(`D-SILENCE:INITIATED:${slot.root.id}:${slot.target ?? "-"}`);
+    }
     if (alpha) branch = "alpha";
     else if (beta) branch = "beta";
     const positive = alpha || beta;
-    const observed = accept + initiated + request + session + uds > 0;
+    const observed = accept + initiated + request + session + udsRequest + udsResponse + (counts.SessionControlRequest ?? 0) > 0;
     binding = slot.root.status === "CONFLICT" ? "CONFLICT" : positive && slot.root.status === "BOUND" ? "SUPPORTED" : observed ? "PARTIAL" : "UNBOUND";
     if (slot.root.status === "CONFLICT") {
       verdict = "UNKNOWN";
@@ -790,12 +839,35 @@ function evaluateSlot(
   };
 }
 
+function flashClosure(slot: Slot): { alpha: boolean; beta: boolean } {
+  const evidence = evidenceForSlot(slot);
+  const accepts = evidence.filter((item) => item.leaves.includes("Accept"));
+  const requests = evidence.filter((item) => item.leaves.includes("RealFlashRequest"));
+  const sessions = evidence.filter((item) => item.leaves.includes("EcuProgSession"));
+  const initiated = evidence.filter((item) => item.leaves.includes("InitiatedInFa"));
+  const uds = evidence.filter((item) => item.leaves.includes("Uds2103Request") || item.leaves.includes("Uds2103Response"));
+  const alpha = accepts.some((left) => [...requests, ...sessions].some((right) => attemptsCompatible(left.attemptId, right.attemptId)));
+  const beta = slot.targetClass === "NON_CCU" && initiated.some((left) => uds.some((right) => attemptsCompatible(left.attemptId, right.attemptId)));
+  return { alpha, beta };
+}
+
+function attemptsCompatible(left: string | undefined, right: string | undefined): boolean {
+  if (!left || !right) return true;
+  return left === right;
+}
+
+function evidenceForSlot(slot: Slot): Evidence[] {
+  return slot.root.evidence.filter((evidence) => {
+    if (slot.target && evidence.target && evidence.target !== slot.target) return false;
+    if (slot.target && !evidence.target && slot.root.targets.length !== 1) return false;
+    if (!slot.target && evidence.target) return false;
+    return true;
+  });
+}
+
 function leafCounts(slot: Slot): Record<string, number> {
   const counts = new Map<string, Set<string>>();
-  for (const evidence of slot.root.evidence) {
-    if (slot.target && evidence.target && evidence.target !== slot.target) continue;
-    if (slot.target && !evidence.target && slot.root.targets.length !== 1) continue;
-    if (!slot.target && evidence.target) continue;
+  for (const evidence of evidenceForSlot(slot)) {
     for (const leaf of evidence.leaves) {
       const set = counts.get(leaf) ?? new Set<string>();
       set.add(evidence.occurrence);
@@ -810,7 +882,12 @@ function missingGroups(records: TextRecord[]): string[] {
   return rulepack.required_apid_groups.filter((group) => group.every((apid) => !apids.has(apid))).map((group) => group.join("|")).sort();
 }
 
-function sealSemantic(expanded: Expansion, roots: Root[], markers: Root[]): SemanticProjection {
+function sealSemantic(
+  expanded: Expansion,
+  roots: Root[],
+  markers: Root[],
+  ambiguous: { response: string; candidates: string[] }[],
+): SemanticProjection {
   const allRoots = [...roots, ...markers].sort((a, b) => a.id.localeCompare(b.id));
   const rootView = allRoots.map(viewRoot);
   const slots = expanded.slots.map((slot) => ({
@@ -842,6 +919,7 @@ function sealSemantic(expanded: Expansion, roots: Root[], markers: Root[]): Sema
     full_check_pass: false,
     cross_module_precedence_edges: [],
     weak_domains: weakDomains(roots),
+    install_pairing_ambiguous: [...ambiguous].sort((a, b) => a.response.localeCompare(b.response)),
   };
 }
 

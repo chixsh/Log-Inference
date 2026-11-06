@@ -9,4 +9,10 @@ export const oracle = {
   ifaceFalse: { proposition: "iface_accepted", verdict: "FALSE" },
   parentNotFalse: { proposition: "flash_started", not: "FALSE" },
   ccuNotFalse: { proposition: "flash_started", verdict: "UNKNOWN", gate: "RULE_GAP:CCU-H-INSTALL-UDS" },
+  acceptPlusSessionRequest: { proposition: "flash_started", verdict: "UNKNOWN" },
+  sessionEntered: { proposition: "flash_started", verdict: "TRUE", branch: "alpha" },
+  acceptPlus2103Response: { proposition: "flash_started", verdict: "UNKNOWN" },
+  betaFromResponse: { proposition: "flash_started", verdict: "TRUE", branch: "beta" },
+  ambiguousInstall: { proposition: "flash_started", verdict: "UNKNOWN" },
+  crossAttempt: { proposition: "flash_started", verdict: "UNKNOWN" },
 } as const;

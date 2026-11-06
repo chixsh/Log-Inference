@@ -54,7 +54,17 @@ describe("real text exports", () => {
       expect(pvRun.run.quality.record_count).toBeGreaterThan(100000);
       expect(a19Run.run.quality.record_count).toBe(16299);
       expect(pvRun.semantic.judge.some((item) => item.proposition === "flash_started" && item.verdict === "FALSE")).toBe(false);
+      expect(pvRun.semantic.judge.some((item) => item.proposition === "flash_started" && item.verdict === "TRUE")).toBe(false);
+      expect(pvRun.semantic.judge.filter((item) => item.proposition === "iface_accepted" && item.verdict === "TRUE")).toHaveLength(17);
+      expect(pvRun.semantic.install_pairing_ambiguous).toEqual([]);
+      const mfs = pvRun.semantic.roots.find((root) => root.targets.includes("0x0765") && root.evidence.some((item) => item.includes("P-INSTALL-ACCEPT")));
+      expect(mfs?.evidence).toEqual(["0:116419|P-INSTALL-REQ|0x0765", "0:116421|P-INSTALL-ACCEPT|0x0765"]);
+      expect(pvRun.semantic.active.some((item) => item.leaf_counts.RealFlashRequest && !item.leaf_counts.Uds2103Request)).toBe(false);
       expect(a19Run.semantic.judge.some((item) => item.proposition === "flash_started" && item.verdict === "FALSE")).toBe(false);
+      expect(a19Run.semantic.roots.filter((root) => root.kind === "CheckInvocation")).toHaveLength(3);
+      const idle = a19Run.semantic.roots.find((root) => root.reasons.includes("headless_end"));
+      expect(idle?.evidence).toEqual(["0:12684|P-IDLE-END|-", "0:4673|P-IDLE-END|-"]);
+      expect(a19Run.semantic.roots.filter((root) => root.kind === "ActivityEpisode" && root.status === "BOUND")).toHaveLength(0);
       expect(pvRun.semantic.full_check_pass).toBe(false);
       expect(a19Run.semantic.full_check_pass).toBe(false);
       expect(pvRun.run.quality.window_closed).toBe(false);

@@ -38,7 +38,7 @@ describe("synthetic boundaries", () => {
     const result = run([
       "# SYNTHETIC F-DISC-PERSIST-BOOT",
       line(1, 40, "ProcessSwPackage, subTransferId: A"),
-      line(2, 2, "payload: 31 01 21 03 ta: 0x16e2 subTransferId: A"),
+      line(2, 2, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
     ]);
     expect(bound(result)).toHaveLength(1);
     expect(bound(result)[0]?.device_epochs).toEqual([0, 1]);
@@ -247,17 +247,144 @@ describe("H-INSTALL judgement", () => {
     expect(result.semantic.completeness.rule_coverage_complete).toBe(false);
   });
 
-  it("still allows alpha on CCU when a real request is in the same episode", () => {
+  it("Accept plus only a 10 02 send is not alpha, including on CCU", () => {
     const result = run([
-      "# SYNTHETIC CCU alpha still open",
+      "# SYNTHETIC accept-plus-1002",
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
       line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x004f"} subTransferId: A'),
       line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
-      line(4, 13, "SendData ta: 0x004F payload: 10 02 subTransferId: A"),
+      line(4, 13, "SendData ta: 0x004F payload:  10 02 subTransferId: A"),
     ]);
-    expect(started(result).some((item) => item.verdict === "TRUE")).toBe(true);
+    expect(started(result).every((item) => item.verdict === "UNKNOWN")).toBe(true);
+    expect(started(result).every((item) => item.verdict !== "FALSE")).toBe(true);
+    const leaves = result.semantic.active.find((item) => item.node === "H-INSTALL")?.leaf_counts ?? {};
+    expect(leaves.RealFlashRequest).toBeUndefined();
+    expect(leaves.EcuProgSession).toBeUndefined();
+    expect(leaves.SessionControlRequest).toBe(1);
+    expect(result.semantic.gates).toContain("R-GAP-02");
     expect(result.semantic.gates).toContain("RULE_GAP:CCU-H-INSTALL-UDS");
-    expect(result.semantic.completeness.rule_coverage_complete).toBe(false);
+  });
+
+  it("closes alpha from a received 50 02 without renaming it to a flash request", () => {
+    const result = run([
+      "# SYNTHETIC session-entered",
+      line(1, 10, "ProcessSwPackage, subTransferId: A"),
+      line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x16e2"} subTransferId: A'),
+      line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
+      line(4, 13, "ReceiveProxyMessage sa: 0x16e2 payload:  50 02 subTransferId: A"),
+    ]);
+    const row = started(result).find((item) => item.verdict === "TRUE");
+    expect(row?.reason).toBe("alpha_closed");
+    const leaves = result.semantic.active.find((item) => item.slot_id === row?.slot_id)?.leaf_counts ?? {};
+    expect(leaves.EcuProgSession).toBe(1);
+    expect(leaves.RealFlashRequest).toBeUndefined();
+    expect(result.semantic.gates).not.toContain("R-GAP-02");
+  });
+
+  it("does not close alpha from a 2103 positive response alone", () => {
+    const result = run([
+      "# SYNTHETIC accept-plus-71",
+      line(1, 10, "ProcessSwPackage, subTransferId: A"),
+      line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x16e2"} subTransferId: A'),
+      line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
+      line(4, 13, "ReceiveProxyMessage sa: 0x16e2 payload: 71 01 21 03 subTransferId: A"),
+    ]);
+    expect(started(result).every((item) => item.verdict === "UNKNOWN")).toBe(true);
+    const leaves = result.semantic.active.find((item) => item.node === "H-INSTALL")?.leaf_counts ?? {};
+    expect(leaves.Uds2103Response).toBe(1);
+    expect(leaves.RealFlashRequest).toBeUndefined();
+  });
+
+  it("closes beta from initiated plus the 2103 response without Accept", () => {
+    const result = run([
+      "# SYNTHETIC beta-response",
+      line(1, 10, "ProcessSwPackage, subTransferId: A"),
+      line(2, 11, "ProcessSwPackage initiated in fa subTransferId: A"),
+      line(3, 12, "ReceiveProxyMessage sa: 0x16e2 payload: 71 01 21 03 subTransferId: A"),
+    ]);
+    const row = started(result).find((item) => item.verdict === "TRUE");
+    expect(result.semantic.active.find((item) => item.slot_id === row?.slot_id)?.branch).toBe("beta");
+    const leaves = result.semantic.active.find((item) => item.slot_id === row?.slot_id)?.leaf_counts ?? {};
+    expect(leaves.Uds2103Response).toBe(1);
+    expect(leaves.Accept).toBeUndefined();
+    expect(leaves.RealFlashRequest).toBeUndefined();
+  });
+
+  it("keeps one 2103 send usable as both the alpha request and the beta send", () => {
+    const beta = run([
+      "# SYNTHETIC predicate-reuse",
+      line(1, 10, "ProcessSwPackage, subTransferId: A"),
+      line(2, 11, "ProcessSwPackage initiated in fa subTransferId: A"),
+      line(3, 12, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
+    ]);
+    const row = started(beta).find((item) => item.verdict === "TRUE");
+    const leaves = beta.semantic.active.find((item) => item.slot_id === row?.slot_id)?.leaf_counts ?? {};
+    expect(beta.semantic.active.find((item) => item.slot_id === row?.slot_id)?.branch).toBe("beta");
+    expect(leaves.Uds2103Request).toBe(1);
+    expect(leaves.RealFlashRequest).toBe(1);
+  });
+
+  it("does not hard-bind an accept when two install requests are still open", () => {
+    const result = run([
+      "# SYNTHETIC ambiguous-install",
+      line(1, 10, "ProcessSwPackage, subTransferId: A"),
+      line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x1111"} subTransferId: A'),
+      line(3, 12, "ProcessSwPackage, subTransferId: B"),
+      line(4, 13, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x2222"} subTransferId: B'),
+      line(5, 14, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."}'),
+      line(6, 15, "SendData ta: 0x2222 payload: 31 01 21 03 subTransferId: B"),
+    ]);
+    expect(started(result).every((item) => item.verdict !== "TRUE")).toBe(true);
+    expect(result.semantic.install_pairing_ambiguous).toHaveLength(1);
+    expect(result.semantic.install_pairing_ambiguous[0]?.candidates).toHaveLength(2);
+  });
+
+  it("binds a concurrent accept when the response names one open request", () => {
+    const result = run([
+      "# SYNTHETIC unique-correlator",
+      line(1, 10, "ProcessSwPackage, subTransferId: A"),
+      line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x1111"} subTransferId: A'),
+      line(3, 12, "ProcessSwPackage, subTransferId: B"),
+      line(4, 13, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x2222"} subTransferId: B'),
+      line(5, 14, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: B'),
+      line(6, 15, "SendData ta: 0x2222 payload: 31 01 21 03 subTransferId: B"),
+    ]);
+    const closed = started(result).filter((item) => item.verdict === "TRUE");
+    expect(closed).toHaveLength(1);
+    expect(result.semantic.active.find((item) => item.slot_id === closed[0]?.slot_id)?.branch).toBe("alpha");
+    expect(result.semantic.install_pairing_ambiguous).toEqual([]);
+    expect(started(result).filter((item) => item.verdict === "UNKNOWN").length).toBeGreaterThan(0);
+  });
+
+  it("keeps an authorized unseen target when the task was already observed", () => {
+    const result = run(
+      [
+        "# SYNTHETIC unseen-target",
+        line(1, 10, "ProcessSwPackage, subTransferId: A taskId: SEEN"),
+        line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x1111","taskId":"SEEN"} subTransferId: A'),
+        line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
+      ],
+      undefined,
+      { tasks: ["SEEN"], targets: ["0x1111", "0x9999"] },
+    );
+    expect(result.semantic.roots.some((root) => root.id === "sym:unobserved|SEEN|0x9999")).toBe(true);
+    expect(result.semantic.active.some((item) => item.applicability === "unknown")).toBe(true);
+    const seen = result.semantic.roots.find((root) => root.activity_id === "A");
+    expect(seen?.targets).toEqual(["0x1111"]);
+    expect(seen?.evidence.some((item) => item.includes("0x9999"))).toBe(false);
+  });
+
+  it("does not close the parent from halves of two attempts", () => {
+    const result = run([
+      "# SYNTHETIC cross-attempt",
+      line(1, 10, "ProcessSwPackage, subTransferId: A"),
+      line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x16e2"} subTransferId: A'),
+      line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
+      line(4, 13, "RETRY_BEGIN correlator:a2 subTransferId: A"),
+      line(5, 14, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A correlator:a2"),
+    ]);
+    expect(started(result).every((item) => item.verdict !== "TRUE")).toBe(true);
+    expect(result.semantic.roots.find((root) => root.activity_id === "A")?.attempts).toContain("a2");
   });
 
   it("F-ACT-A and F-ACT-B differ when the early-stop config is set", () => {
@@ -342,7 +469,7 @@ describe("stability and vacuity", () => {
       line(2, 11, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
       line(3, 12, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
     ]);
-    const counts = result.semantic.active.find((item) => item.node === "H-INSTALL")?.leaf_counts.Uds2103Actual;
+    const counts = result.semantic.active.find((item) => item.node === "H-INSTALL")?.leaf_counts.Uds2103Request;
     expect(counts).toBe(2);
   });
 

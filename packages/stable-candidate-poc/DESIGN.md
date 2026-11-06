@@ -6,23 +6,24 @@
 | 父级设计 | `ALGORITHM-DESIGN` sha256 `37888fa7e84dac961817ec691e26f21e23fa7fec9d733b23287d08234d01770e` |
 | 合同 | SPEC DRAFT v1.2.5 sha256 `2860242f86260d2739dda841d9148c7764827bafd42cd058229d9560051494fc`（与本仓 `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` 字节一致） |
 | 入口 | `GenerateCandidates(bundle, explicitScope?, logicalBudget?)` |
-| 规则包 | `src/rulepack.ts`，`h-install-poc@0.1.0`。P、叶子、适用条件和证据谓词只从这里来 |
+| 规则包 | `src/rulepack.ts`，`h-install-poc@0.2.0`。P、叶子、适用条件和证据谓词只从这里来 |
 
 总体目标仍是：同一规范化日志、同一规则/解析/配置/关联政策，得到同一待验证集和稳定未决。本 PoC 只编译 **H-INSTALL「刷写已开始」** 及其证据子项、活动边界和两条 D-SILENCE / R-GAP-02。其余 H-* 在 `catalog_not_compiled` 中列出，`full_catalog_covered = false`，`full_check_pass = false`。未编译不等于正常，也不等于 not_applicable。
 
 ## 1. 输入、投影、重放
 
 \[
-I = (B,\Pi,\rho,\kappa,\sigma)
+I = (B,\Pi,\rho,\kappa,\sigma,\Lambda)
 \]
 
 | 符号 | 含义 | 限制 | 来源 |
 |------|------|------|------|
-| \(B\) | 文件字节序列。身份是 `sha256(bytes)`，不是路径 | 不把宿主路径写入业务 ID | OCI 内容寻址，research S8；BRIEF rubric 1 |
-| \(\Pi\) | 规则包对象。运行摘要写入 `rulepack_sha256` | 在线模型不得增删 P | ALGORITHM-DESIGN §1；pm-brief §7 |
-| \(\rho\) | `dlt-text-export-v1` | 只解析 DLT Viewer 文本导出。魔数 `DLT\x01` 返回 `err`，不把 strings/timeline 当全文 | pv093/a19g 交接；blind1 本轮 NOT RUN |
-| \(\kappa\) | `{ipdsBatteryEarlyStop?, disableAllCompiled?}` | PoC 配置，不是已批准产品 schema | pm-brief：电池低则 IPDS 不执行；无批准 scope schema |
-| \(\sigma\) | 显式 task/target/window，或缺省 \(\bot\) | 显式任务未在日志出现也保留符号槽 | ALGORITHM-DESIGN §4.1 |
+| \(B\) | 文件字节序列。身份是 `sha256(bytes)`，不是路径 | 不把宿主路径或规则包哈希写进断言实例 ID | OCI 内容寻址，research S8；BRIEF rubric 1 |
+| \(\Pi\) | 规则包 `h-install-poc@0.2.0`。运行摘要单独写 `rulepack_sha256` | 在线模型不得增删 P。改叶子或配对语义就升版本 | ALGORITHM-DESIGN §1；pm-brief §7 |
+| \(\rho\) | `dlt-text-export-v1` | 只解析 DLT Viewer 文本导出。魔数 `DLT\x01` 返回 `err` | pv093/a19g 交接；blind1 NOT RUN |
+| \(\kappa\) | `{ipdsBatteryEarlyStop?, disableAllCompiled?}` | PoC 配置，不是已批准产品 schema | pm-brief：电池低则 IPDS 不执行 |
+| \(\sigma\) | 显式 task/target/window，或缺省 \(\bot\) | 每个已授权的 `(task,target)` 格都保留；不是「任务出现过就不再补目标」 | ALGORITHM-DESIGN §4.1 |
+| \(\Lambda\) | `{maxExpansions, allowLosslessEnvelope}`。缺省为展开上限 100000 且允许无损封套 | 只限制槽展开，不跳过发现和对账。它进 `run_input_digest`，不进断言实例 ID | ALGORITHM-DESIGN §7 |
 
 \[
 U = \mathrm{Parse}_\rho(B)
@@ -75,25 +76,31 @@ s = (\mathrm{node}, \mathrm{root}, \mathrm{task}, \mathrm{target}, \mathrm{attem
 
 适用性只有 `applicable | not_applicable | unknown`。`MUST/MAY` 在 `obligation`。缺证据不删 P。`not_applicable` 只来自 \(\kappa\)：`disableAllCompiled`，或 `ipdsBatteryEarlyStop` 排除 H-INSTALL 成功槽并保留 `H-INSTALL-FAIL-RETURN`。
 
-叶子（同一 BOUND episode 且同一 target；无 target 的叶子只在该 episode 恰好一个 target 时计入）：
+叶子先按 attempt 相容，再看是否同一 BOUND episode、同一 target。无 target 的叶子只在该 episode 恰好一个 target 时计入。两个证据都带 attempt id 时必须相同；缺 attempt id 的叶子是 episode 级，不代表另一个 attempt。
 
 \[
 \begin{aligned}
 \alpha &= \mathrm{Accept}\land(\mathrm{RealFlashRequest}\lor\mathrm{EcuProgSession})\\
-\beta &= (\mathrm{target}\in\mathrm{NON\_CCU})\land\mathrm{InitiatedInFa}\land(|\mathrm{Uds2103Actual}|\ge 1)
+\beta &= (\mathrm{target}\in\mathrm{NON\_CCU})\land\mathrm{InitiatedInFa}\land(|\mathrm{Uds2103Request}\cup\mathrm{Uds2103Response}|\ge 1)
 \end{aligned}
 \]
 
-`31 01 2103` 与字节形 `31 01 21 03` 都满足 `Uds2103Actual` 和 `RealFlashRequest`。所以 Accept 加 2103 可以只走 \(\alpha\)，不需要 `initiated`。`31 01 21 01/21 02` 不算。`Cancel initiated in fa` 不算 `ProcessSwPackage initiated in fa`。
+同一条 `SendData` 的 `31 01 2103` / `31 01 21 03` 同时是 `RealFlashRequest` 和 `Uds2103Request`。这是一条观测服务两个叶子，不是把应答改名成请求。`ReceiveProxyMessage` 上的 `71 01 21 03` 只是 `Uds2103Response`，只参与 \(\beta\)。`SendData` 的 `10 02` 只是 `SessionControlRequest`。`ReceiveProxyMessage` 的 `50 02` 才是 `EcuProgSession`。`31 01 21 01/21 02` 与 `Cancel initiated in fa` 都不进这些叶子。
+
+父命题在活动层。任一 attempt 上有完整的 \(\alpha\) 或 \(\beta\) 就可以 TRUE。Accept 在一个 attempt、2103 只在另一个 attempt，不能拼成一支。
 
 \[
 \mathrm{Judge}(\text{flash\_started})=
 \begin{cases}
-\mathrm{TRUE} & \text{根 BOUND，无冲突，}\alpha\lor\beta\\
-\mathrm{UNKNOWN} & \text{其余，含仅 Accept、仅 initiated、叶子齐但根不是 BOUND、2103 已发但否定应答}\\
+\mathrm{TRUE} & \text{根 BOUND，无冲突，且存在相容 attempt 使 }\alpha\lor\beta\\
+\mathrm{UNKNOWN} & \text{其余。仅 Accept、仅 10 02、Accept 加未确认 10 02、Accept 加仅 71 应答、叶子分属两个 attempt、根不是 BOUND}\\
 \mathrm{FALSE} & \text{本 PoC 没有父命题硬否定合同，不产出}
 \end{cases}
 \]
+
+\(\alpha\) 已经由 Accept 加实际 `31 01 21 03` 发送闭合之后，后面的 `7F 31` 不把判定打回 UNKNOWN，也不是父 FALSE。`7F 31` 本身不加叶子。
+
+InstallReq/InstallRes 只在同 file、同 pid、同 APID 上配对，并且不按到达顺序挑一条。未完成请求数等于 1 时，这一对是唯一的。响应自己带有 task、target 或 activity，且只命中一条未完成请求时，也是唯一的。否则响应不继承任何一条请求的字段，`install_pairing_ambiguous` 记下候选请求 occurrence，不能据此把某一活动判成已开刷。
 
 子命题 `iface_accepted`：同一调用上 \(\Pi\) 的示意互斥码 `POC_REJECT` 且没有 Accept → `FALSE`。这不否定「已开始」。Accept 与 Reject 同时在则冲突，判定 `UNKNOWN`。
 
@@ -132,16 +139,16 @@ CCU 地址 `0x004f` 不套 \(\beta\)。登记 `RULE_GAP:CCU-H-INSTALL-UDS`，`ru
 | `Normalize` | `parseTextExport` | 文本导出列：idx、日期、时间、uptime、cnt、ECU、APID、CTID、pid、type、level、mode、nargs、payload。解析失败的行留 unparsed 摘要，不丢计数 |
 | `ClassifyAnchors` | `classify` + `rulepack.predicates` | 一条记录可命中多叶。2103 同时是请求叶和 UDS 叶 |
 | InstallReq/Res | `pairInstall` | 只在同文件、同 pid、同 APID 的程序序上配对。`retryTimes` 不另计 attempt |
-| `Associate` | activity 闭包；`weakDomains` | 同 target 的 Accept 与 `10 02` 可以出现在弱域，判定仍不合成 |
+| `Associate` | activity 闭包；`weakDomains`；`pairInstall` | 同 target 只进弱域。并发 Install 所有权不唯一时不硬绑 |
 | `DiscoverRoots` | `discover` | 见 §2。无硬 id 则不编号硬拆 |
-| `FiniteSlots` | `instantiateSlots` | 已实现节点只有 H-INSTALL、H-INSTALL-IFACE，以及早停时的 H-INSTALL-FAIL-RETURN |
+| `FiniteSlots` | `instantiateSlots` / `admit` | 显式 scope 的每个 `(task,target)` 未见格都补符号槽，不并进已见活动 |
 | `EvalGuard` / `Judge` | `expand` / `evaluateSlot` | 生成层 binding 与判定层 TRUE/FALSE/UNKNOWN 分字段 |
 | 预算 | `LogicalBudget` | 见 §3 |
 | 二进制 DLT | 魔数检测后 `err` | blind1 四文件哈希已核，解析 NOT RUN |
 
-`nodeAddress` 在 FA JSON 里是十进制。PoC 把它当成 0..65535 的整数再写成 `0x` 四位。`ta:` 仍按 `0x` 十六进制。这是表面映射，SPEC 没有规定该 JSON 字段。
+`nodeAddress` 在 FA JSON 里是十进制。PoC 把它当成 0..65535 的整数再写成 `0x` 四位。`ta:` 仍按已经带 `0x` 的十六进制。SPEC 没有规定这个 JSON 字段。
 
-`payload: 10 02` 被当成「进入刷写会话」的 PoC 绑定。SPEC §2.3 只有这句话，没有日志原句。回调注册不算。
+`10 02` / `50 02` 的方向来自 pv093 全文：44 条 `SendData` 的 `ta` 是目标，44 条 `ReceiveProxyMessage` 的 `sa` 与这些 `ta` 相同，`ta` 固定是测试仪 `0x0e02`。所以发送取 `ta`，接收取 `sa`。这不是新的 MSO 字段，只是把 SPEC 已经分开的「发送」和「返回」落到这两类行上。
 
 ## 5. 未实现
 

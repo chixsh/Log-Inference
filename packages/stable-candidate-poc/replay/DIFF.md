@@ -1,5 +1,14 @@
 # 与旧报告的差异
 
+规则包 `h-install-poc@0.2.0` 相对 0.1.0 的语义原因，不是把预期改成新输出：
+
+- `SendData` 的 `10 02` 只记 `SessionControlRequest`。它不再同时充当 `EcuProgSession` 和 `RealFlashRequest`。
+- `ReceiveProxyMessage` 的 `50 02` 才记 `EcuProgSession`，目标取 `sa`。这 36 个地址与 `10 02` 的 `ta` 相同，所以进同一个无活动 id 的会话包络，叶子是 `SessionControlRequest` 加 `EcuProgSession`，没有 `RealFlashRequest`。它们不并进 17 个 Accept 槽，`flash_started` 仍全部 UNKNOWN。0.1.0 把单独的 `10 02` 写成那两个旧叶子，这是本版投影和旧投影的语义差别。
+- `71 01 21 03` 只在接收方向记 `Uds2103Response`，不再记 `RealFlashRequest`。这两份全文没有这条 2103 应答。
+- 并发 Install 在未完成请求多于一条且响应没有自己的关联字段时，不再按栈顶硬绑。这两份全文的 17 对深度都是 1，接口 TRUE 与证据 occurrence 保持独立预期里的那些键。
+
+## 与旧报告的差异
+
 旧报告来自 comparison zip 与仓内 `docs/domain/ota-scene-reconstruct/samples/`。它们不是金标。下面是这次生成器输出相对那些叙述的对照，标签为独立核读、待客户确认。
 
 ## pv093
