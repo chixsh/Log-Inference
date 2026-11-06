@@ -1,5 +1,7 @@
 # 与旧报告的差异
 
+规则包 `h-install-poc@0.3.0` 相对 0.2.0：UDS 正叶子改为导出调用头 `| SendData|ReceiveProxyMessage sa: … ta: … size: … payload:`，Install 改为 `[DEBUG] install : N # …`。业务 `correlator:` 不再被 occurrence 覆盖。缺 attempt 只在 episode 里仅有一个 attempt 时闭合。pv093 的 44+44 条会话调用和 34 条 install 头都符合该格式，所以 17 个接口键和 53 个 flash UNKNOWN 槽不因收紧而消失。叙述句不再闭 α。
+
 规则包 `h-install-poc@0.2.0` 相对 0.1.0 的语义原因，不是把预期改成新输出：
 
 - `SendData` 的 `10 02` 只记 `SessionControlRequest`。它不再同时充当 `EcuProgSession` 和 `RealFlashRequest`。

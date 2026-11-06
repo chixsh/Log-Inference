@@ -6,7 +6,7 @@
 | 父级设计 | `ALGORITHM-DESIGN` sha256 `37888fa7e84dac961817ec691e26f21e23fa7fec9d733b23287d08234d01770e` |
 | 合同 | SPEC DRAFT v1.2.5 sha256 `2860242f86260d2739dda841d9148c7764827bafd42cd058229d9560051494fc`（与本仓 `docs/domain/ota-scene-reconstruct/OTA-SCENE-RECONSTRUCT-SPEC-v1.md` 字节一致） |
 | 入口 | `GenerateCandidates(bundle, explicitScope?, logicalBudget?)` |
-| 规则包 | `src/rulepack.ts`，`h-install-poc@0.2.0`。P、叶子、适用条件和证据谓词只从这里来 |
+| 规则包 | `src/rulepack.ts`，`h-install-poc@0.3.0`。P、叶子、适用条件和证据谓词只从这里来 |
 
 总体目标仍是：同一规范化日志、同一规则/解析/配置/关联政策，得到同一待验证集和稳定未决。本 PoC 只编译 **H-INSTALL「刷写已开始」** 及其证据子项、活动边界和两条 D-SILENCE / R-GAP-02。其余 H-* 在 `catalog_not_compiled` 中列出，`full_catalog_covered = false`，`full_check_pass = false`。未编译不等于正常，也不等于 not_applicable。
 
@@ -76,7 +76,9 @@ s = (\mathrm{node}, \mathrm{root}, \mathrm{task}, \mathrm{target}, \mathrm{attem
 
 适用性只有 `applicable | not_applicable | unknown`。`MUST/MAY` 在 `obligation`。缺证据不删 P。`not_applicable` 只来自 \(\kappa\)：`disableAllCompiled`，或 `ipdsBatteryEarlyStop` 排除 H-INSTALL 成功槽并保留 `H-INSTALL-FAIL-RETURN`。
 
-叶子先按 attempt 相容，再看是否同一 BOUND episode、同一 target。无 target 的叶子只在该 episode 恰好一个 target 时计入。两个证据都带 attempt id 时必须相同；缺 attempt id 的叶子是 episode 级，不代表另一个 attempt。
+UDS 正叶子只认导出调用头，不认载荷里随便出现的函数名和字节。pv093 上 44 条 `10 02` 与 44 条 `50 02` 都是 `| SendData|ReceiveProxyMessage sa: 0x… ta: 0x… size: N payload:`；另外约 1.2 万条 `SendData register!` / `failed` 没有这个头，不记成调用。InstallReq / InstallRes 只认 `[DEBUG] install : N # …`。叙述句不构成事件。`ProcessSwPackage initiated in fa`、检查横幅和 `TURN TO IDLE STATE` 仍是整句锚，不是这次调用头；一句说明如果原样包含这些句子，仍会命中，这是残余。
+
+叶子先分已证明的 attempt 与缺归属。Accept、刷写 Request、已进入会话、2103 发送和应答是 attempt 侧。两边都有 attempt id 时必须相等。业务 `correlator:` 保留，不用请求 occurrence 覆盖它。缺一边的 attempt id 时，只有该 episode 的 attempt 数 ≤ 1 才把缺的那边归到这一次；这是唯一调用前提，不是时间最近。已经有第二个 attempt 时，无 correlator 的 2103 留在证据里，但不闭合 α。`InitiatedInFa` 是 episode 级句子：它可以对上一条已经带 attempt 的 2103；无归属的 2103 在多个 attempt 下仍不闭合 β。
 
 \[
 \begin{aligned}

@@ -2,7 +2,7 @@
 
 隔离的 H-INSTALL 待验证集原型。不接入 Web、API 或 ACP，不修改 Skill / SoT。
 
-公开入口：`GenerateCandidates`（`src/index.ts`）。规则包版本 `h-install-poc@0.2.0`。
+公开入口：`GenerateCandidates`（`src/index.ts`）。规则包版本 `h-install-poc@0.3.0`。
 
 ```bash
 pnpm --filter @vtask/stable-candidate-poc exec tsx src/cli.ts \

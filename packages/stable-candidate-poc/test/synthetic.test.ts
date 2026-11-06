@@ -38,7 +38,7 @@ describe("synthetic boundaries", () => {
     const result = run([
       "# SYNTHETIC F-DISC-PERSIST-BOOT",
       line(1, 40, "ProcessSwPackage, subTransferId: A"),
-      line(2, 2, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
+      line(2, 2, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A"),
     ]);
     expect(bound(result)).toHaveLength(1);
     expect(bound(result)[0]?.device_epochs).toEqual([0, 1]);
@@ -108,7 +108,7 @@ describe("synthetic boundaries", () => {
 
   it("collapses headless steps into one symbolic root", () => {
     const lines = ["# SYNTHETIC headless-steps"];
-    for (let i = 1; i <= 5; i += 1) lines.push(line(i, 10 + i, "SendData ta: 0x16e2 payload: 31 01 21 03"));
+    for (let i = 1; i <= 5; i += 1) lines.push(line(i, 10 + i, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03"));
     const result = run(lines);
     expect(bound(result)).toHaveLength(0);
     expect(activities(result)).toHaveLength(1);
@@ -137,7 +137,7 @@ describe("H-INSTALL judgement", () => {
       line(1, 10, "ProcessSwPackage, subTransferId: A taskId: T"),
       line(2, 11, '[DEBUG] install : 1 # InstallReq = {"requestBase":{"taskId":"T"},"nodeAddress":"0x16e2"} subTransferId: A retryTimes: 3'),
       line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
-      line(4, 13, "SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A"),
+      line(4, 13, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A"),
     ];
   }
 
@@ -157,7 +157,7 @@ describe("H-INSTALL judgement", () => {
       "# SYNTHETIC F-TFU-TRUE-beta",
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
       line(2, 11, "ProcessSwPackage initiated in fa subTransferId: A"),
-      line(3, 12, "SendData ta: 0x16e2 payload: 31 01 2103 subTransferId: A"),
+      line(3, 12, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 2103 subTransferId: A"),
     ]);
     const row = started(result).find((item) => item.verdict === "TRUE");
     expect(row?.verdict).toBe(oracle.trueBeta.verdict);
@@ -169,7 +169,7 @@ describe("H-INSTALL judgement", () => {
       "# SYNTHETIC not-beta-homonym",
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
       line(2, 11, "[INFO]Cancel initiated in fa subTransferId: A"),
-      line(3, 12, "SendData ta: 0x16e2 payload: 31 01 21 01 subTransferId: A"),
+      line(3, 12, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 01 subTransferId: A"),
     ]);
     expect(started(result).some((item) => item.verdict === "TRUE")).toBe(false);
   });
@@ -204,7 +204,7 @@ describe("H-INSTALL judgement", () => {
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
       line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x16e2"} subTransferId: A'),
       line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
-      line(4, 13, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
+      line(4, 13, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A"),
       line(5, 14, "SendData ta: 0x16e2 payload: 7F 31 22 subTransferId: A"),
     ]);
     expect(started(result).some((item) => item.verdict === "TRUE")).toBe(true);
@@ -216,7 +216,7 @@ describe("H-INSTALL judgement", () => {
       "# SYNTHETIC decimal-node",
       line(1, 10, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":1893}'),
       line(2, 11, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."}'),
-      line(3, 12, "SendData ta: 0x0765 payload: 10 02"),
+      line(3, 12, "| SendData sa: 0x0e02 ta: 0x0765 size: 2 payload: 10 02"),
     ]);
     expect(started(result).every((item) => item.verdict !== "TRUE")).toBe(true);
     expect(result.semantic.gates).toContain("R-GAP-02");
@@ -230,7 +230,7 @@ describe("H-INSTALL judgement", () => {
       line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x1111"} subTransferId: A'),
       line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
       line(4, 13, "ProcessSwPackage, subTransferId: B"),
-      line(5, 14, "SendData ta: 0x2222 payload: 31 01 21 03 subTransferId: B"),
+      line(5, 14, "| SendData sa: 0x0e02 ta: 0x2222 size: 4 payload: 31 01 21 03 subTransferId: B"),
     ]);
     expect(started(result).every((item) => item.verdict !== "TRUE")).toBe(true);
   });
@@ -253,7 +253,7 @@ describe("H-INSTALL judgement", () => {
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
       line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x004f"} subTransferId: A'),
       line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
-      line(4, 13, "SendData ta: 0x004F payload:  10 02 subTransferId: A"),
+      line(4, 13, "| SendData sa: 0x0e02 ta: 0x004F size: 2 payload: 10 02 subTransferId: A"),
     ]);
     expect(started(result).every((item) => item.verdict === "UNKNOWN")).toBe(true);
     expect(started(result).every((item) => item.verdict !== "FALSE")).toBe(true);
@@ -271,7 +271,7 @@ describe("H-INSTALL judgement", () => {
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
       line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x16e2"} subTransferId: A'),
       line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
-      line(4, 13, "ReceiveProxyMessage sa: 0x16e2 payload:  50 02 subTransferId: A"),
+      line(4, 13, "| ReceiveProxyMessage sa: 0x16e2 ta: 0x0e02 size: 2 payload: 50 02 subTransferId: A"),
     ]);
     const row = started(result).find((item) => item.verdict === "TRUE");
     expect(row?.reason).toBe("alpha_closed");
@@ -287,7 +287,7 @@ describe("H-INSTALL judgement", () => {
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
       line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x16e2"} subTransferId: A'),
       line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
-      line(4, 13, "ReceiveProxyMessage sa: 0x16e2 payload: 71 01 21 03 subTransferId: A"),
+      line(4, 13, "| ReceiveProxyMessage sa: 0x16e2 ta: 0x0e02 size: 4 payload: 71 01 21 03 subTransferId: A"),
     ]);
     expect(started(result).every((item) => item.verdict === "UNKNOWN")).toBe(true);
     const leaves = result.semantic.active.find((item) => item.node === "H-INSTALL")?.leaf_counts ?? {};
@@ -300,7 +300,7 @@ describe("H-INSTALL judgement", () => {
       "# SYNTHETIC beta-response",
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
       line(2, 11, "ProcessSwPackage initiated in fa subTransferId: A"),
-      line(3, 12, "ReceiveProxyMessage sa: 0x16e2 payload: 71 01 21 03 subTransferId: A"),
+      line(3, 12, "| ReceiveProxyMessage sa: 0x16e2 ta: 0x0e02 size: 4 payload: 71 01 21 03 subTransferId: A"),
     ]);
     const row = started(result).find((item) => item.verdict === "TRUE");
     expect(result.semantic.active.find((item) => item.slot_id === row?.slot_id)?.branch).toBe("beta");
@@ -315,7 +315,7 @@ describe("H-INSTALL judgement", () => {
       "# SYNTHETIC predicate-reuse",
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
       line(2, 11, "ProcessSwPackage initiated in fa subTransferId: A"),
-      line(3, 12, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
+      line(3, 12, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A"),
     ]);
     const row = started(beta).find((item) => item.verdict === "TRUE");
     const leaves = beta.semantic.active.find((item) => item.slot_id === row?.slot_id)?.leaf_counts ?? {};
@@ -332,7 +332,7 @@ describe("H-INSTALL judgement", () => {
       line(3, 12, "ProcessSwPackage, subTransferId: B"),
       line(4, 13, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x2222"} subTransferId: B'),
       line(5, 14, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."}'),
-      line(6, 15, "SendData ta: 0x2222 payload: 31 01 21 03 subTransferId: B"),
+      line(6, 15, "| SendData sa: 0x0e02 ta: 0x2222 size: 4 payload: 31 01 21 03 subTransferId: B"),
     ]);
     expect(started(result).every((item) => item.verdict !== "TRUE")).toBe(true);
     expect(result.semantic.install_pairing_ambiguous).toHaveLength(1);
@@ -347,7 +347,7 @@ describe("H-INSTALL judgement", () => {
       line(3, 12, "ProcessSwPackage, subTransferId: B"),
       line(4, 13, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x2222"} subTransferId: B'),
       line(5, 14, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: B'),
-      line(6, 15, "SendData ta: 0x2222 payload: 31 01 21 03 subTransferId: B"),
+      line(6, 15, "| SendData sa: 0x0e02 ta: 0x2222 size: 4 payload: 31 01 21 03 subTransferId: B"),
     ]);
     const closed = started(result).filter((item) => item.verdict === "TRUE");
     expect(closed).toHaveLength(1);
@@ -381,7 +381,7 @@ describe("H-INSTALL judgement", () => {
       line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x16e2"} subTransferId: A'),
       line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
       line(4, 13, "RETRY_BEGIN correlator:a2 subTransferId: A"),
-      line(5, 14, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A correlator:a2"),
+      line(5, 14, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A correlator:a2"),
     ]);
     expect(started(result).every((item) => item.verdict !== "TRUE")).toBe(true);
     expect(result.semantic.roots.find((root) => root.activity_id === "A")?.attempts).toContain("a2");
@@ -393,7 +393,7 @@ describe("H-INSTALL judgement", () => {
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
       line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x16e2"} subTransferId: A'),
       line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
-      line(4, 13, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
+      line(4, 13, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A"),
     ];
     const open = run(lines);
     const stopped = run(lines, { ipdsBatteryEarlyStop: true });
@@ -410,7 +410,7 @@ describe("H-INSTALL judgement", () => {
       [
         "# SYNTHETIC all-excluded",
         line(1, 10, "ProcessSwPackage, subTransferId: A"),
-        line(2, 11, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
+        line(2, 11, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A"),
       ],
       { disableAllCompiled: true },
     );
@@ -438,7 +438,7 @@ describe("stability and vacuity", () => {
     const alpha = [
       "# SYNTHETIC reorder-a",
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
-      line(2, 11, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
+      line(2, 11, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A"),
     ];
     const beta = [
       "# SYNTHETIC reorder-b",
@@ -466,8 +466,8 @@ describe("stability and vacuity", () => {
     const result = run([
       "# SYNTHETIC multiplicity",
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
-      line(2, 11, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
-      line(3, 12, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
+      line(2, 11, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A"),
+      line(3, 12, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A"),
     ]);
     const counts = result.semantic.active.find((item) => item.node === "H-INSTALL")?.leaf_counts.Uds2103Request;
     expect(counts).toBe(2);
@@ -480,7 +480,7 @@ describe("stability and vacuity", () => {
       line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x16e2"} subTransferId: A'),
       line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
     ];
-    const request = line(4, 13, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A");
+    const request = line(4, 13, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A");
     const missing = run(base);
     const present = run([...base, request]);
     expect(started(missing).every((item) => item.verdict !== "TRUE")).toBe(true);
@@ -494,7 +494,7 @@ describe("stability and vacuity", () => {
     const lines = [
       "# SYNTHETIC irrelevant",
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
-      line(2, 11, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
+      line(2, 11, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A"),
     ];
     const before = run(lines);
     const after = run([...lines, line(3, 14, "heartbeat only")]);
@@ -509,7 +509,7 @@ describe("stability and vacuity", () => {
       line(1, 10, "ProcessSwPackage, subTransferId: A"),
       line(2, 11, '[DEBUG] install : 1 # InstallReq = {"nodeAddress":"0x16e2"} subTransferId: A'),
       line(3, 12, '[DEBUG] install : 2 # output.InstallRes = {"code":0,"message":"Success."} subTransferId: A'),
-      line(4, 13, "SendData ta: 0x16e2 payload: 31 01 21 03 subTransferId: A"),
+      line(4, 13, "| SendData sa: 0x0e02 ta: 0x16e2 size: 4 payload: 31 01 21 03 subTransferId: A"),
     ];
     const enveloped = run(lines, undefined, undefined, { maxExpansions: 1, allowLosslessEnvelope: true });
     expect(enveloped.status).toBe("ok");

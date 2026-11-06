@@ -191,8 +191,8 @@ function matchPredicate(record: TextRecord, predicate: Predicate): Hit | null {
     const regex = new RegExp(predicate.regex ?? "", "u");
     if (!regex.test(record.payload)) return null;
   } else if (predicate.type === "install_req") {
-    if (!record.payload.includes("InstallReq")) return null;
-  } else if (!record.payload.includes("output.InstallRes")) {
+    if (!/\[DEBUG\] install\s*:\s*\d+\s*#\s*InstallReq\b/u.test(record.payload)) return null;
+  } else if (!/\[DEBUG\] install\s*:\s*\d+\s*#\s*output\.InstallRes\b/u.test(record.payload)) {
     return null;
   }
   const responseClass = classifyResponse(record.payload, predicate);
@@ -305,9 +305,10 @@ function bindInstallResponse(response: Hit, request: Hit): void {
   response.taskId ??= request.taskId;
   if (response.targets.length === 0) response.targets = [...request.targets];
   response.activityId ??= request.activityId;
-  const attempt = request.record.occurrence;
-  response.attemptId = attempt;
-  request.attemptId = attempt;
+  const business = request.attemptId ?? response.attemptId;
+  const attempt = business ?? request.record.occurrence;
+  if (!request.attemptId) request.attemptId = attempt;
+  if (!response.attemptId) response.attemptId = attempt;
 }
 
 function pairKey(hit: Hit): string {
@@ -846,14 +847,29 @@ function flashClosure(slot: Slot): { alpha: boolean; beta: boolean } {
   const sessions = evidence.filter((item) => item.leaves.includes("EcuProgSession"));
   const initiated = evidence.filter((item) => item.leaves.includes("InitiatedInFa"));
   const uds = evidence.filter((item) => item.leaves.includes("Uds2103Request") || item.leaves.includes("Uds2103Response"));
-  const alpha = accepts.some((left) => [...requests, ...sessions].some((right) => attemptsCompatible(left.attemptId, right.attemptId)));
-  const beta = slot.targetClass === "NON_CCU" && initiated.some((left) => uds.some((right) => attemptsCompatible(left.attemptId, right.attemptId)));
+  const distinctAttempts = distinctAttemptIds(slot, evidence);
+  const alpha = accepts.some((left) => [...requests, ...sessions].some((right) => attemptsCompatible(left.attemptId, right.attemptId, distinctAttempts)));
+  const beta =
+    slot.targetClass === "NON_CCU" &&
+    initiated.some((left) => uds.some((right) => episodeOrAttempt(left.attemptId, right.attemptId, distinctAttempts)));
   return { alpha, beta };
 }
 
-function attemptsCompatible(left: string | undefined, right: string | undefined): boolean {
-  if (!left || !right) return true;
-  return left === right;
+function distinctAttemptIds(slot: Slot, evidence: Evidence[]): number {
+  const ids = new Set<string>(slot.root.attempts.map((item) => item.id));
+  for (const item of evidence) if (item.attemptId) ids.add(item.attemptId);
+  return ids.size;
+}
+
+function attemptsCompatible(left: string | undefined, right: string | undefined, distinctAttempts: number): boolean {
+  if (left && right) return left === right;
+  return distinctAttempts <= 1;
+}
+
+function episodeOrAttempt(initiated: string | undefined, uds: string | undefined, distinctAttempts: number): boolean {
+  if (initiated && uds) return initiated === uds;
+  if (!uds) return distinctAttempts <= 1;
+  return true;
 }
 
 function evidenceForSlot(slot: Slot): Evidence[] {
