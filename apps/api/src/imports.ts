@@ -6,7 +6,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { MAX_IMPORT_BYTES, MAX_IMPORT_FILES, MAX_IMPORT_TOTAL_BYTES, type ImportFile } from "@vtask/shared";
 import { HttpError } from "./http-error.js";
-import { bindProjectSkillPrompt, defaultSkillsRoot, ProjectSkillError } from "./project-skill.mjs";
+import { defaultSkillsRoot, embedProjectSkill, ProjectSkillError } from "./project-skill.mjs";
 import { assertSafeFilename, realpathInside } from "./sandbox.js";
 
 export interface StagedImport {
@@ -61,7 +61,7 @@ const SKILL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const EXECUTE_HEADING = /首轮\s*execute|execute[-\s]?template/i;
 
 /**
- * ACP prompt text. Looks only at `skills/<id>/PROMPT-TEMPLATE.md` (never `docs/Prompt-Templates.md`).
+ * ACP prompt text. The skill package bytes are inlined from this project's `skills/` directory.
  * Skills without that file, or without a 首轮 execute / execute-template fence, stay
  * `userText` plus `IMPORT path=… bytes=… sha256=…` lines.
  * Create, when the fence exists, uses that file's description section plus the execute
@@ -70,21 +70,23 @@ const EXECUTE_HEADING = /首轮\s*execute|execute[-\s]?template/i;
  */
 export function composePrompt(userText: string, imports: ImportFile[], options?: ComposePromptOptions): string {
   const skillId = options?.skillId;
-  const template = skillId ? readSkillTemplate(skillId, options?.skillsRoot) : null;
-  if (!template || !shouldUseTemplate(userText, options)) return appendImportLines(userText, imports);
+  if (!skillId) return appendImportLines(userText, imports);
+  const template = readSkillTemplate(skillId, options?.skillsRoot);
   const hypothesis = options?.phase === "execute" ? (options.emptyPromptHypothesis ?? "") : userText;
-  const parts = [
-    `Skill: ${skillId}`,
-    "",
-    "Task description (hypothesis entrance only, R-GAP-15):",
-    hypothesis.trim(),
-  ];
-  if (template.description) parts.push("", template.description);
-  parts.push("", template.execute);
-  if (!skillId) throw new HttpError(400, "bad_request", "Skill id is required");
-  let spine = parts.join("\n");
+  let spine = userText;
+  if (template && shouldUseTemplate(userText, options)) {
+    const parts = [
+      `Skill: ${skillId}`,
+      "",
+      "Task description (hypothesis entrance only, R-GAP-15):",
+      hypothesis.trim(),
+    ];
+    if (template.description) parts.push("", template.description);
+    parts.push("", template.execute);
+    spine = parts.join("\n");
+  }
   try {
-    spine = bindProjectSkillPrompt(spine, skillId, options?.skillsRoot ?? defaultSkillsRoot());
+    spine = embedProjectSkill(spine, skillId, options?.skillsRoot ?? defaultSkillsRoot());
   } catch (error) {
     if (error instanceof ProjectSkillError) throw new HttpError(400, "bad_request", error.message);
     throw error;

@@ -13,7 +13,7 @@ describe("task delete and retention", () => {
 
   it("deletes a stopped task record and its workdir files", async () => {
     stack = makeStack();
-    const created = await stack.orch.create({ ...SAMPLE_TASK, skill: "verify-log-triage", description: "Short bug summary for a large attached log" });
+    const created = await stack.orch.create({ ...SAMPLE_TASK, skill: "ota-scene-reconstruct", description: "Short bug summary for a large attached log" });
     await waitFor(() => {
       const task = stack.store.getTask(created.task_id);
       return Boolean(task && !task.busy && fs.existsSync(path.join(stack.dir, created.task_id, "report.md")));
@@ -65,7 +65,7 @@ describe("task delete and retention", () => {
       const created = await stack.orch.create({
         ...SAMPLE_TASK,
         description: `task ${index}`,
-        skill: index % 2 === 0 ? "verify-ota-flow" : "verify-log-triage",
+        skill: "ota-scene-reconstruct",
       });
       ids.push(created.task_id);
       fs.mkdirSync(path.join(stack.dir, created.task_id, "imports"), { recursive: true });
@@ -79,7 +79,7 @@ describe("task delete and retention", () => {
     const newest = await stack.orch.create({
       ...SAMPLE_TASK,
       description: "task 3",
-      skill: "verify-repro-steps",
+      skill: "ota-scene-reconstruct",
     });
     ids.push(newest.task_id);
 
@@ -112,12 +112,12 @@ describe("task delete and retention", () => {
     stack = makeStack({ maxContainers: 1 });
     const oldest = await stack.orch.create({ ...SAMPLE_TASK, description: "stopped oldest" });
     await stack.orch.stop(oldest.task_id, { reason: "cap" });
-    const middle = await stack.orch.create({ ...SAMPLE_TASK, skill: "verify-log-triage", description: "stopped middle" });
+    const middle = await stack.orch.create({ ...SAMPLE_TASK, skill: "ota-scene-reconstruct", description: "stopped middle" });
     await stack.orch.stop(middle.task_id, { reason: "cap" });
-    const running = await stack.orch.create({ ...SAMPLE_TASK, skill: "verify-repro-steps", description: "still running" });
+    const running = await stack.orch.create({ ...SAMPLE_TASK, skill: "ota-scene-reconstruct", description: "still running" });
 
     await expect(
-      stack.orch.create({ ...SAMPLE_TASK, skill: "verify-signature-check", description: "should be rejected" }),
+      stack.orch.create({ ...SAMPLE_TASK, skill: "ota-scene-reconstruct", description: "should be rejected" }),
     ).rejects.toMatchObject({ statusCode: 409, code: "conflict" });
 
     expect(stack.store.listTasks()).toHaveLength(3);

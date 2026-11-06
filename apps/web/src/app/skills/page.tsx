@@ -18,8 +18,8 @@ export default function SkillsPage() {
     <div className="mx-auto max-w-3xl px-4 py-8 md:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">Skills</h1>
       <p className="mt-2 text-sm leading-6 text-muted">
-        A skill is chosen when the task is created and loaded by the agent inside the container. Editing skill
-        bodies is out of scope for this console. The names below are the ones the V1 agent stub accepts.
+        The names below are the readable packages in this project skills directory, returned by the catalog.
+        A package that is missing or unreadable is not listed. Editing skill bodies is out of scope for this console.
       </p>
       {error ? <div className="mt-4 text-sm text-red-200">{error}</div> : null}
       <ul className="mt-6 space-y-3">
@@ -30,6 +30,9 @@ export default function SkillsPage() {
           </li>
         ))}
         {!catalog && !error ? <li className="text-sm text-muted">Loading skills…</li> : null}
+        {catalog && catalog.skills.length === 0 ? (
+          <li className="text-sm text-muted">This project has no readable skill package.</li>
+        ) : null}
       </ul>
     </div>
   );

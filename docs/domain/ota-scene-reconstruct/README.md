@@ -28,7 +28,7 @@
 
 ## 在 V1 里选用
 
-创建任务时选择 skill `ota-scene-reconstruct`（Web 创建页的 Skill 下拉，或 `POST /api/v1/tasks` 的 `skill` 字段）：create task → skill=`ota-scene-reconstruct`。问题描述不是硬输入；没有缺陷正文时，在必填的 `description` 里写明无问题描述，Skill 进入盲样模式（整案结论最高 MED）。日志用导入，不贴进描述，执行提示里的 `IMPORT path=<绝对路径> bytes=<n> sha256=<hex>` 才是观测入口。作业正文在 `skills/ota-scene-reconstruct/`（`SKILL.md` 照做规格 §6，最新覆盖层为 §7.2（§7.2 覆盖 §7.1），`GOLDEN.md` 指向 `samples/pv093/report-show-me-skeleton-pv093.md` 的 show-me 骨架；三份旧样例可早于该版式）。Create 时 Orchestrator 只读 `skills/ota-scene-reconstruct/PROMPT-TEMPLATE.md`（描述段 + 首轮 execute 硬约束），注入 skill id、description（假设入口）和 IMPORT 行，拼出第一条 ACP prompt。不使用 `docs/Prompt-Templates.md`。Web 预填不是主路径。V1 Agent 仍是 stub，只记录所选 id，不会加载或执行 Skill 正文。
+创建任务时选择 skill `ota-scene-reconstruct`（Web 创建页的 Skill 下拉，或 `POST /api/v1/tasks` 的 `skill` 字段）：create task → skill=`ota-scene-reconstruct`。问题描述不是硬输入；没有缺陷正文时，在必填的 `description` 里写明无问题描述，Skill 进入盲样模式（整案结论最高 MED）。日志用导入，不贴进描述，执行提示里的 `IMPORT path=<绝对路径> bytes=<n> sha256=<hex>` 才是观测入口。作业正文在 `skills/ota-scene-reconstruct/`（`SKILL.md` 照做规格 §6，最新覆盖层为 §7.2（§7.2 覆盖 §7.1），`GOLDEN.md` 指向 `samples/pv093/report-show-me-skeleton-pv093.md` 的 show-me 骨架；三份旧样例可早于该版式）。Create 和之后每一轮 execute 都把本仓库这份 `SKILL.md`、`PROMPT-TEMPLATE.md`，以及这两份正文点名的规格、`RULES-INDEX.md`、`GOLDEN.md` 的字节放进 ACP prompt，再附上 description（假设入口）或调用方文本和 IMPORT 行。不使用 `docs/Prompt-Templates.md` 的 slash 模板。Web 下拉只提供目录里真实可读的包。V1 Agent 仍是 stub，只记录所选 id，不会执行 Skill 正文；prompt 里的正文是 API 读到的字节，不是模型已经照做的证据。
 
 ## 与 V1 产品边界
 

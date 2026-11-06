@@ -7,6 +7,7 @@ import type { Catalog } from "@vtask/shared";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { api, postForm } from "@/lib/api";
+import { chooseProjectSkill } from "@/lib/project-skills";
 
 const PLACEHOLDER = `Enter the bug description, error logs, or reproduction steps here…
 
@@ -40,7 +41,7 @@ export default function CreateTaskPage() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [description, setDescription] = useState("");
-  const [skill, setSkill] = useState("verify-ota-flow");
+  const [skill, setSkill] = useState("");
   const [model, setModel] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +66,10 @@ export default function CreateTaskPage() {
     let cancel = false;
     api<Catalog>("/api/v1/catalog")
       .then((value) => {
-        if (!cancel) setCatalog(value);
+        if (!cancel) {
+          setCatalog(value);
+          setSkill((current) => chooseProjectSkill(value.skills, current));
+        }
       })
       .catch((err: unknown) => {
         if (!cancel) setLoadError(err instanceof Error ? err.message : "Could not load skills and models");
@@ -179,7 +183,12 @@ export default function CreateTaskPage() {
                   <Code2 className="h-4 w-4 text-sky-300" />
                   Skill
                 </span>
-                <span className="mt-1 block text-xs text-faint">Select the skill that knows how to verify this scenario.</span>
+                <span className="mt-1 block text-xs text-faint">Select a skill that is present in this project.</span>
+                {catalog && catalog.skills.length === 0 ? (
+                  <span className="mt-2 block text-xs text-red-200">
+                    This project has no readable skill package. A task cannot be created until one is added under skills/.
+                  </span>
+                ) : null}
                 <span className="relative mt-2 block">
                   <Code2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-300" />
                   <select
@@ -188,11 +197,14 @@ export default function CreateTaskPage() {
                     onChange={(event) => setSkill(event.target.value)}
                     className="h-11 w-full appearance-none rounded-lg border border-line bg-inset pl-9 pr-8 text-sm outline-none focus:border-[#35548a]"
                   >
-                    {(catalog?.skills ?? [{ id: "verify-ota-flow", label: "verify-ota-flow", summary: "" }]).map((item) => (
+                    {(catalog?.skills ?? []).map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.label}
                       </option>
                     ))}
+                    {catalog && catalog.skills.length === 0 ? (
+                      <option value="">No project skill package</option>
+                    ) : null}
                   </select>
                 </span>
               </label>

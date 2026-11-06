@@ -1,6 +1,7 @@
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import { MAX_IMPORT_BYTES, MODELS, SKILLS, type TaskStatus } from "@vtask/shared";
+import { defaultSkillsRoot, listProjectSkills } from "./project-skill.mjs";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 import { HttpError } from "./http-error.js";
@@ -80,7 +81,7 @@ export function buildApp(orchestrator: Orchestrator, options?: { logger?: boolea
   app.get("/health", async () => ({ ok: true }));
 
   app.get("/api/v1/catalog", async () => ({
-    skills: SKILLS,
+    skills: listProjectSkills(orchestrator.config.skillsRoot || defaultSkillsRoot(), SKILLS),
     models: MODELS,
     defaults: { timeout_minutes: orchestrator.config.defaultTimeoutMinutes },
   }));

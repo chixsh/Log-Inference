@@ -88,7 +88,7 @@ describe("container lifecycle", () => {
 
   it("returns 409 for execute after stop destroys the container", async () => {
     stack = makeStack();
-    const created = await stack.orch.create({ ...SAMPLE_TASK, skill: "verify-log-triage" });
+    const created = await stack.orch.create({ ...SAMPLE_TASK, skill: "ota-scene-reconstruct" });
     await waitFor(() => stack.store.getTask(created.task_id)?.busy === false);
     const stopped = await stack.orch.stop(created.task_id, { reason: "operator" });
     expect(stopped.status).toBe("stopped");

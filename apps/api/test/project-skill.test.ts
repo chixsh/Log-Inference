@@ -31,11 +31,11 @@ describe("project skill resolution", () => {
       process.chdir(decoy);
       const text = composePrompt("desc", [], { skillId: "demo-skill", phase: "create", skillsRoot: skills });
       const projectFile = path.join(skills, "demo-skill", "SKILL.md");
-      expect(text).toContain(`Load and follow ${projectFile}`);
+      expect(text).toContain("PROJECT_BYTES\n");
+      expect(text).toContain(`path=${projectFile}`);
       expect(text).toContain(createHash("sha256").update("PROJECT_BYTES\n").digest("hex"));
       expect(text).not.toContain(decoy);
       expect(text).not.toContain("HOST_BYTES");
-      expect(text).not.toContain("Load and follow skills/demo-skill/SKILL.md");
     } finally {
       process.chdir(cwd);
       fs.rmSync(project, { recursive: true, force: true });
@@ -125,8 +125,10 @@ describe("project skill resolution", () => {
         firstTurn: true,
       });
       const projectFile = path.join(skills, "demo-skill", "SKILL.md");
-      expect(sent).toContain(`Load and follow ${projectFile}`);
+      expect(sent).toContain("ADAPTER_PROJECT\n");
+      expect(sent).toContain(`path=${projectFile}`);
       expect(sent).toContain(createHash("sha256").update("ADAPTER_PROJECT\n").digest("hex"));
+      expect(sent).not.toContain("/poteto-mode");
       expect(sent).not.toContain(host);
       expect(() =>
         selectAcpPrompt({
@@ -144,15 +146,16 @@ describe("project skill resolution", () => {
     }
   });
 
-  it("does not rewrite an already bound absolute path", () => {
-    const skills = fs.mkdtempSync(path.join(os.tmpdir(), "vtask-bound-"));
+  it("does not duplicate a package that is already in the prompt", () => {
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), "vtask-bound-"));
+    const skills = path.join(project, "skills");
     fs.mkdirSync(path.join(skills, "demo-skill"), { recursive: true });
     fs.writeFileSync(path.join(skills, "demo-skill", "SKILL.md"), "ONCE\n");
-    const file = path.join(skills, "demo-skill", "SKILL.md");
+    fs.writeFileSync(path.join(skills, "demo-skill", "PROMPT-TEMPLATE.md"), TEMPLATE);
     const once = bindProjectSkillPrompt(`Load and follow skills/demo-skill/SKILL.md`, "demo-skill", skills);
     const twice = bindProjectSkillPrompt(once, "demo-skill", skills);
     expect(twice).toBe(once);
-    expect(once.split(file).length - 1).toBe(2);
-    fs.rmSync(skills, { recursive: true, force: true });
+    expect(once.split("ONCE\n").length - 1).toBe(1);
+    fs.rmSync(project, { recursive: true, force: true });
   });
 });

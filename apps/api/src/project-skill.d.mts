@@ -12,6 +12,12 @@ export function projectSkillFile(
   pathApi?: Pick<typeof import("node:path"), "resolve" | "relative" | "isAbsolute">,
 ): string;
 
+export function projectRelativeFile(
+  projectRoot: string,
+  ref: string,
+  pathApi?: Pick<typeof import("node:path"), "resolve" | "relative" | "isAbsolute">,
+): string;
+
 export function readProjectSkill(
   skillId: string,
   skillsRoot?: string,
@@ -24,4 +30,46 @@ export function readProjectSkill(
   bytes: number;
 };
 
-export function bindProjectSkillPrompt(text: string, skillId: string, skillsRoot?: string): string;
+export interface ProjectSkillFile {
+  name: string;
+  rel: string;
+  path: string;
+  sha256: string;
+  bytes: number;
+  text: string;
+}
+
+export interface ProjectSkillPackage {
+  skillId: string;
+  skillsRoot: string;
+  projectRoot: string;
+  files: ProjectSkillFile[];
+  packageBytes: number;
+}
+
+export function loadProjectSkillPackage(
+  skillId: string,
+  skillsRoot?: string,
+  options?: { maxBytes?: number | null },
+): ProjectSkillPackage;
+
+export function projectSkillAvailable(skillId: string, skillsRoot?: string): boolean;
+
+export function listProjectSkills(
+  skillsRoot?: string,
+  metadata?: { id: string; label?: string; summary?: string }[],
+): { id: string; label: string; summary: string }[];
+
+export function embedProjectSkill(
+  text: string,
+  skillId: string,
+  skillsRoot?: string,
+  options?: { maxBytes?: number | null },
+): string;
+
+export function bindProjectSkillPrompt(
+  text: string,
+  skillId: string,
+  skillsRoot?: string,
+  options?: { maxBytes?: number | null },
+): string;
