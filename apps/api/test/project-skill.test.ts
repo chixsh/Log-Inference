@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { selectAcpPrompt } from "../src/agent-adapter.mjs";
 import { composePrompt } from "../src/imports.js";
 import { bindProjectSkillPrompt, projectSkillFile, ProjectSkillError } from "../src/project-skill.mjs";
 
@@ -90,6 +91,57 @@ describe("project skill resolution", () => {
     );
     const linux = projectSkillFile("/proj/skills", "ota-scene-reconstruct", path.posix);
     expect(linux).toBe("/proj/skills/ota-scene-reconstruct/SKILL.md");
+  });
+
+  it("rejects a SKILL.md symlink whose target leaves the project skill directory", () => {
+    const skills = fs.mkdtempSync(path.join(os.tmpdir(), "vtask-skill-link-"));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "vtask-skill-outside-"));
+    fs.mkdirSync(path.join(skills, "demo-skill"), { recursive: true });
+    fs.writeFileSync(path.join(outside, "SKILL.md"), "OUTSIDE_BYTES\n");
+    fs.symlinkSync(path.join(outside, "SKILL.md"), path.join(skills, "demo-skill", "SKILL.md"));
+    expect(() => bindProjectSkillPrompt("Load and follow skills/demo-skill/SKILL.md", "demo-skill", skills)).toThrow(
+      /escapes|No other directory was searched/,
+    );
+    fs.rmSync(skills, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  });
+
+  it("binds through the adapter entry from the project root when cwd is a different directory", () => {
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), "vtask-adapter-project-"));
+    const skills = path.join(project, "skills");
+    const host = fs.mkdtempSync(path.join(os.tmpdir(), "vtask-adapter-host-"));
+    const cwd = process.cwd();
+    fs.mkdirSync(path.join(skills, "demo-skill"), { recursive: true });
+    fs.writeFileSync(path.join(skills, "demo-skill", "PROMPT-TEMPLATE.md"), TEMPLATE);
+    fs.writeFileSync(path.join(skills, "demo-skill", "SKILL.md"), "ADAPTER_PROJECT\n");
+    fs.writeFileSync(path.join(host, "SKILL.md"), "ADAPTER_HOST\n");
+    try {
+      process.chdir(host);
+      const sent = selectAcpPrompt({
+        backend: "grok",
+        skillName: "demo-skill",
+        text: "Load and follow skills/demo-skill/SKILL.md",
+        skillsRoot: skills,
+        firstTurn: true,
+      });
+      const projectFile = path.join(skills, "demo-skill", "SKILL.md");
+      expect(sent).toContain(`Load and follow ${projectFile}`);
+      expect(sent).toContain(createHash("sha256").update("ADAPTER_PROJECT\n").digest("hex"));
+      expect(sent).not.toContain(host);
+      expect(() =>
+        selectAcpPrompt({
+          backend: "grok",
+          skillName: "demo-skill",
+          text: "Load and follow skills/demo-skill/SKILL.md",
+          skillsRoot: fs.mkdtempSync(path.join(os.tmpdir(), "vtask-adapter-missing-")),
+          firstTurn: true,
+        }),
+      ).toThrow(/was not readable at/);
+    } finally {
+      process.chdir(cwd);
+      fs.rmSync(project, { recursive: true, force: true });
+      fs.rmSync(host, { recursive: true, force: true });
+    }
   });
 
   it("does not rewrite an already bound absolute path", () => {
