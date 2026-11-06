@@ -9,7 +9,7 @@
     "dev": "pnpm --parallel --filter @vtask/api --filter @vtask/web dev",
     "dev:api": "pnpm --filter @vtask/api dev",
     "dev:web": "pnpm --filter @vtask/web dev",
-    "test": "pnpm --filter @vtask/api test",
+    "test": "pnpm --filter @vtask/api --filter @vtask/web test",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "smoke": "bash scripts/e2e-smoke.sh"

@@ -29,6 +29,8 @@ pnpm dev
 
 The web app proxies `/api/v1` to the API, so the browser only needs the web port.
 
+The result page prefers this task's `report.md` when that artifact exists, and still shows `result.json`. Behavior, runtime limits, and the U1 acceptance record are in `docs/UX-U1.md`. Task state is not a validation verdict. The V1 stub's files are simulated output.
+
 Useful environment variables for the API:
 
 | Variable | Default | Purpose |
