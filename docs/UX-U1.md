@@ -19,7 +19,7 @@ The result page reads **this task's** `report.md` from the existing artifact URL
 4. A leading summary is an optional display enhancement. Recognize a conclusion and confidence tier only from an explicit first line `# <conclusion> · HIGH|MED|LOW`. Otherwise show `未提供`. Never guess from body prose. Process completion and a `result.json` “MATCH SUCCESS” / `match: true` must not become a verification-pass conclusion. The system verdict on this page is `未提供`.
 5. Render Markdown as untrusted. Do not execute raw HTML or script. Mermaid uses a strict configuration. A chart that fails leaves its original source readable, and one bad chart does not blank the page. Evidence links may point only at a heading this render actually emitted, or at a filename on this task's artifact list. Do not fabricate log or source jumps. `(A1)`-style anchors stay text.
 6. Skills that only have `result.json` keep the legacy JSON view. Distinguish report not generated, fetch error, and loading. A missing or unreadable report does not hide legacy artifacts and is not a pass/fail.
-7. Runtime task state and a verification conclusion are different. `completed` / `stopped` / `failed` are lifecycle. V1 stub output is demo/simulated, not Skill execution and not model validation. Do not infer the runtime from report prose or from the skill id.
+7. Runtime task state and a verification conclusion are different. `completed` / `stopped` / `failed` are lifecycle. The task API does not record an entrypoint. The result heading is `入口未由接口记录`. A model id only says which process the current routing rule would select. That sentence is not this task's execution record, not proof a stub wrote the files, and not proof `SKILL.md` loaded or ran. Do not infer that from report prose or from the skill id.
 8. Use existing interfaces. If `report.md` had needed a new route, stop and propose it. It does not: see the audit below.
 
 ## Acceptance
@@ -31,7 +31,7 @@ The result page reads **this task's** `report.md` from the existing artifact URL
 | Explicit tier only | `recognizeLeadingSummary` accepts only the first-line pattern above. Anything else is `未提供`. |
 | System verdict | `displayVerification(...).systemVerdict` is always `未提供`, including when task status is `completed` or `result.json` says `match: true`. |
 | Unsafe Markdown | Raw HTML stays text. `javascript:`, external URLs, `..`, and other-task paths do not become `href`s. |
-| Bad mermaid fence | The fence text stays a block. Pele draws it or the page shows the original source. One failure does not hide the rest of the report. Mermaid.js is not a fallback. |
+| Bad mermaid fence | The fence text stays a block. Pele draws it inside a sandboxed iframe, or the page shows the original source. One failure does not hide the rest of the report. There is no Mermaid.js fallback. |
 | Missing vs error vs loading | `classifyReportFetch`. |
 | Legacy JSON | The result page always has a `result.json` panel. |
 | Stub vs adapter | UI copies `agentBackend()`'s model-id condition and says it is not an API field. Skill id is not an input. |
@@ -87,15 +87,7 @@ U1 uses those routes. It does not add a report protocol, a JSON report schema, o
 
 ### Interface review
 
-No interface change is in this branch.
-
-Optional follow-up, **not implemented**, for architect review if the UI should stop mirroring `agentBackend()`:
-
-- Add an optional response field on the existing task detail, set by the orchestrator when the container is created, for example `agent_entrypoint: "v1-stub" | "acp-adapter"`.
-- Do not infer it from prose or skill id.
-- Leave OpenAPI artifact routes unchanged. `report.md` is already a filename on `GET .../artifacts/{filename}`.
-
-Until that field exists, the result page repeats the model-id condition and labels it as implied, not attested.
+No OpenAPI, orchestrator, or task-schema change is in this branch. No entrypoint field was added. The result heading `入口未由接口记录` is the display of that absence. Artifact routes are unchanged. `report.md` remains `GET /api/v1/tasks/{id}/artifacts/{filename}`.
 
 There is no log-line or evidence-position API. The page therefore does not link `(A1)`, timestamps, or `#L10` fragments to a source location.
 
@@ -106,7 +98,7 @@ There is no log-line or evidence-position API. The page therefore does not link 
 3. If the list has no `report.md`, or the GET returns 404, the panel says the report was not generated. That is not a verdict. `result.json` remains underneath when it exists.
 4. A non-404 failure (HTTP 5xx or a network error) is a fetch error. It is not shown as “not generated”, and it does not remove the JSON panel.
 5. Read **Runtime task state** as lifecycle. Read **System verification verdict** as `未提供`. Author conclusion / tier change only when the file starts with the explicit line documented above.
-6. For a qwen catalog model, the provenance line says the V1 stub wrote simulated files. For `grok-*` or `qmodel_38max`, it says the ACP adapter was selected and that this response still does not prove Skill execution.
+6. The heading `入口未由接口记录` stays even when the task is `completed`, `stopped`, or `failed`, and when `result.json` contains `match: true`. For a qwen catalog model the sentence says the current rule would select `agent-stub.mjs`. For `grok-*` or `qmodel_38max` it says the current rule would select `agent-adapter.mjs`. Neither sentence is a record that this task started, that a stub wrote the files, or that `SKILL.md` ran. An empty model id and a string that looks like a skill id are still only that rule.
 
 Labeled fixtures used by tests and by the browser pass (not analysis output):
 
@@ -116,37 +108,38 @@ Labeled fixtures used by tests and by the browser pass (not analysis output):
 
 ## Diagram renderer (Pele)
 
-Customer requirement: draw Mermaid fences with [Pele](https://github.com/obsidianmd/pele.git), not Mermaid.js.
+`main` at `c1e2ae4aa9e3083bc818ba2a2ddfc78011dee75b` has no Mermaid.js dependency and no diagram renderer in `apps/web`. This PR adds a Pele renderer for fenced `mermaid` blocks on the result page. An earlier commit on this same branch inserted Pele SVG into the host DOM and rejected some strings with a regex. That path existed only on this branch. It is removed. It was not a renderer that `main` already had.
 
 | Item | Value |
 | --- | --- |
-| Package | `pele@1.13.0` on npm, MIT, no runtime dependencies |
-| Git revision inspected | `3a2f075ee0c3d914f0fad3545fc0f193693975ac` (commit subject `Release: 1.13.0`, 2026-10-30). The app depends on the published package, not a git submodule. |
-| License | MIT, copyright 2026 kepano. `LICENSE` also notes the Lucide reset icon (ISC) used by Pele's optional zoom controls. This page does not use `mount()` or those controls. |
-| Syntax target | Pele README: every diagram type built into Mermaid 12.1.0. Checked in this unit: `sequenceDiagram` with `participant … as …`, messages, and `Note over` of one or two actors returns SVG. |
-| Entry point | `render()` from `pele`, called only from `apps/web/src/lib/pele-diagram.ts`. Options: `links: false`, `images: false`. No `icons` resolver and no `math` resolver. |
-| Insert path | The SVG string is inserted only after `diagramSvgIsSafe`. That rejects `script`, `foreignObject`, `iframe`, event-handler attributes, `javascript:`, and `<a>`. A failure shows the fence source as text. |
-| Why not Mermaid.js settings | Pele does not read `securityLevel` or `htmlLabels`. Its own filter drops `javascript` / `data` / `vbscript` and, with `links: false`, drops http(s) click targets too. Icon markup would be inserted unfiltered, so this page supplies none. Math can emit `foreignObject` HTML, so math is off. |
+| Package | npm `pele@1.13.0`, MIT, no runtime dependencies. Checked from the installed package manifest. |
+| Git revision inspected | `https://github.com/obsidianmd/pele.git` commit `3a2f075ee0c3d914f0fad3545fc0f193693975ac`, subject `Release: 1.13.0`, dated 2026-10-30. The app does not depend on that git checkout. Equality between the npm tarball and that commit was not verified. |
+| License | MIT, copyright 2026 kepano, read from that git checkout's `LICENSE`. The same file notes the Lucide reset icon (ISC) used by Pele's optional zoom controls. This page does not call `mount()`. |
+| Call | `render()` with `links: false` and `images: false`. No icon resolver and no math resolver. |
+| Display | `assignDiagramFrame` sets `sandbox=""` (no tokens, so no `allow-scripts` and no `allow-same-origin`) and then assigns `srcdoc` as a DOM property. The frame document starts with CSP `default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; base-uri 'none'; form-action 'none'`. The `<style>` block is a fixed string in `pele-diagram.ts`. Report text is not copied into it. The frame is 420px tall and scrolls. |
+| Failure | If Pele throws, or the sandbox attribute is not empty, the frame is not given the drawing and the fence source stays readable. Original text and download of `report.md` are unchanged. |
+
+A Chrome probe loads a controlled SVG fixture that is not Pele output: an `onload` attribute without whitespace, a `<script>`, an `<image href>` to a local listener, and a style that tries to recolor `#host`. The host title stayed `isolation-host`, `window.XSS` stayed unset, the host color stayed `rgb(1, 2, 3)`, `contentDocument` was null or threw, the sandbox attribute stayed empty, and the listener received no request. That checks the frame around an adversarial document. It does not show that Pele, with `links: false` and `images: false`, emits those strings from diagram source.
 
 ### Other Mermaid mentions
 
 | Location | Status |
 | --- | --- |
-| `apps/web` result view, fenced `mermaid` blocks | Replaced. This was the only runtime renderer. |
-| `docs/Architecture.md` sequence fences | Not applicable. They are repository Markdown. The web app does not render that file. |
-| `docs/domain/**`, `skills/**` | Not applicable as renderers. They are authoring rules for the bytes inside `report.md`. U1 does not edit them. The fence language stays `mermaid` so existing reports do not change shape. |
-| Orchestrator / OpenAPI | Not applicable. No diagram is rendered on the server. No route was added. |
+| `apps/web` result view, fenced `mermaid` blocks | New on this PR. `main` did not render them. |
+| `docs/Architecture.md` sequence fences | Not applicable. Repository Markdown. The web app does not render that file. |
+| `docs/domain/**`, `skills/**` | Not applicable as renderers. Authoring rules for `report.md` bytes. U1 does not edit them. The fence language stays `mermaid`. |
+| Orchestrator / OpenAPI | Not applicable. No server-side diagram render and no new route. |
 
 `sequenceDiagram` lines that use Mermaid's `click` statement do not parse in Pele 1.13.0 (probed: `click A "https://…"` and `click A href "…"` both throw `PeleError` syntax). Those fences stay as source. That is a renderer gap, not an API change. Reports that only use messages and `Note over` still draw.
 
 ## Known limits
 
 - The artifact index can still name `report.md` after the file is gone, until some later sync. A 404 body is shown as not generated.
-- Stub `report.md` is still this task's file, so the page shows it and marks the entrypoint as simulated. It is not a domain conclusion.
-- Adapter runs are not marked “real Skill execution”. The API does not say whether the CLI wrote the file or followed the Skill.
+- The heading `入口未由接口记录` is a limit of the task payload. A `completed` task, a stopped task, a startup `failure_reason`, or an old task with only a model id still has no stored entrypoint. The model-name sentence is only the current rule.
+- Code in `agent-stub.mjs` does write simulated `report.md` when that process runs. The result page does not use the model id to assert that this task's files came from that process.
 - Restart retention is unverified.
-- Pele 1.13.0 does not parse sequence `click` statements. The fence source stays on the page. The page does not draw that fence with Mermaid.js instead.
-- Diagram text is escaped by Pele. A message written as `<script>alert(1)</script>` does not become a script element. The original fence is still in the report and in the source disclosure.
+- Pele 1.13.0 does not parse sequence `click` statements. The fence source stays on the page. There is no second renderer for that case.
+- The iframe isolation probe uses a hand-written SVG fixture. It is not evidence that diagram source can or cannot make Pele emit that SVG.
 - `../passwd.log` upload is an existing mismatch and is not changed here. `importFilename` in `apps/api/src/sandbox.ts` keeps the basename, and `passwd.log` passes `assertSafeFilename`. On this branch, `imports.test.ts` (“ingests a log over 10KB…”) reached `expect(badName.statusCode).toBe(400)` and got HTTP 200. A direct call `importFilename("../passwd.log")` returned `passwd.log`. The old test and `scripts/e2e-smoke.sh` still expect 400.
 
 ## Change record

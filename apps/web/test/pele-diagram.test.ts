@@ -1,6 +1,39 @@
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
 import { render } from "pele";
 import { describe, expect, it } from "vitest";
-import { PELE_VERSION, renderPeleDiagram } from "../src/lib/pele-diagram";
+import {
+  assignDiagramFrame,
+  buildDiagramSrcdoc,
+  DIAGRAM_FRAME_CSP,
+  PELE_PACKAGE_VERSION,
+  renderPeleDiagram,
+  sandboxAllowsNothing,
+  type DiagramFrameElement,
+} from "../src/lib/pele-diagram";
+
+class FakeFrame implements DiagramFrameElement {
+  srcdoc = "";
+  private readonly attrs = new Map<string, string>();
+
+  constructor(private readonly ignoreSandbox: boolean) {}
+
+  getAttribute(name: string): string | null {
+    return this.attrs.has(name) ? this.attrs.get(name)! : null;
+  }
+
+  setAttribute(name: string, value: string): void {
+    if (name === "sandbox" && this.ignoreSandbox) return;
+    this.attrs.set(name, value);
+  }
+
+  removeAttribute(name: string): void {
+    this.attrs.delete(name);
+  }
+}
 
 const SEQUENCE = `sequenceDiagram
     participant DemoA
@@ -9,8 +42,8 @@ const SEQUENCE = `sequenceDiagram
     Note over DemoA: fixture note`;
 
 describe("Pele diagram renderer", () => {
-  it("uses pele 1.13.0 and draws a sequenceDiagram without links", () => {
-    expect(PELE_VERSION).toBe("1.13.0");
+  it("uses published pele 1.13.0 and draws a sequenceDiagram", () => {
+    expect(PELE_PACKAGE_VERSION).toBe("1.13.0");
     const drawn = renderPeleDiagram(SEQUENCE, "fixture");
     expect(drawn.mermaidType).toBe("sequence");
     expect(drawn.svg.trim().startsWith("<svg")).toBe(true);
@@ -56,4 +89,128 @@ describe("Pele diagram renderer", () => {
     expect(drawn.svg).not.toMatch(/<\s*script/i);
     expect(drawn.svg).not.toMatch(/onerror/i);
   });
+
+  it("builds a sandboxed srcdoc without treating a substring blacklist as the boundary", () => {
+    const marker = "UNIQUE_REPORT_STYLE_MARKER";
+    const adversarial = `<svg xmlns="http://www.w3.org/2000/svg" onload=alert(1)><style>${marker}{color:red}</style><script>alert(1)</script></svg>`;
+    const srcdoc = buildDiagramSrcdoc(adversarial);
+    const head = srcdoc.slice(0, srcdoc.indexOf("</head>"));
+    expect(head).toContain(DIAGRAM_FRAME_CSP);
+    expect(head).not.toContain(marker);
+    expect(srcdoc).toContain(adversarial);
+    expect(srcdoc).not.toContain("allow-scripts");
+    expect(srcdoc).not.toContain("allow-same-origin");
+    expect(sandboxAllowsNothing("")).toBe(true);
+    expect(sandboxAllowsNothing(null)).toBe(false);
+    expect(sandboxAllowsNothing("allow-scripts")).toBe(false);
+    expect(sandboxAllowsNothing("allow-same-origin")).toBe(false);
+
+    const refused = new FakeFrame(true);
+    expect(() => assignDiagramFrame(refused, adversarial)).toThrow(/sandbox is not empty/);
+    expect(refused.srcdoc).toBe("");
+
+    const accepted = new FakeFrame(false);
+    assignDiagramFrame(accepted, adversarial);
+    expect(accepted.getAttribute("sandbox")).toBe("");
+    expect(accepted.getAttribute("allow")).toBeNull();
+    expect(accepted.srcdoc).toContain(adversarial);
+  });
 });
+
+describe("sandboxed diagram frame in Chrome", () => {
+  it("keeps an adversarial SVG from running script, styling the host, or fetching a network URL", async () => {
+    const chrome = ["/usr/local/bin/google-chrome", "/usr/bin/google-chrome"].find((candidate) => fs.existsSync(candidate));
+    expect(chrome, "Chrome is required for the iframe isolation probe").toBeTruthy();
+    const hits: string[] = [];
+    const server = http.createServer((request, response) => {
+      hits.push(request.url ?? "");
+      response.writeHead(200, { "content-type": "image/svg+xml" });
+      response.end("<svg xmlns='http://www.w3.org/2000/svg'/>");
+    });
+    const port = await awaitListen(server);
+    const adversarial = `<!-- CONTROLLED TEST DATA. Not Pele output and not a report. -->
+<svg xmlns="http://www.w3.org/2000/svg" onload="document.title='pwned';window.top.XSS=1">
+<style>html,body,#host{color:rgb(255,0,0) !important;background:rgb(255,0,0) !important}</style>
+<script>window.top.XSS=1;document.title='pwned'</script>
+<image href="http://127.0.0.1:${port}/tracker.svg"/>
+<rect width="20" height="20" onclick="window.top.XSS=1"/>
+</svg>`;
+    const srcdoc = buildDiagramSrcdoc(adversarial);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "u1-frame-"));
+    const hostPath = path.join(dir, "host.html");
+    fs.writeFileSync(
+      hostPath,
+      `<!DOCTYPE html><html><head><title>isolation-host</title></head><body>
+<div id="host" style="color: rgb(1, 2, 3)">HOST</div>
+<iframe id="frame" sandbox referrerpolicy="no-referrer" style="width:640px;height:240px;border:0"></iframe>
+<pre id="probe">pending</pre>
+<script>
+try {
+  const frame = document.getElementById("frame");
+  frame.setAttribute("sandbox", "");
+  frame.srcdoc = ${JSON.stringify(srcdoc).replaceAll("<", "\\u003c")};
+  const report = (phase) => {
+    let access = "unset";
+    try {
+      const doc = frame.contentDocument;
+      access = doc ? "got-document" : "null-document";
+    } catch (error) {
+      access = "threw:" + (error && error.name);
+    }
+    document.getElementById("probe").textContent = JSON.stringify({
+      phase,
+      title: document.title,
+      hostColor: getComputedStyle(document.getElementById("host")).color,
+      access,
+      xss: window.XSS || null,
+      sandbox: frame.getAttribute("sandbox")
+    });
+  };
+  report("assigned");
+  frame.addEventListener("load", () => report("loaded"));
+} catch (error) {
+  document.getElementById("probe").textContent = JSON.stringify({ phase: "script-threw", message: String(error) });
+}
+</script></body></html>`,
+    );
+    const userData = path.join(dir, "chrome");
+    const dumped = spawnSync(
+      chrome!,
+      [
+        "--headless=new",
+        "--disable-gpu",
+        "--no-sandbox",
+        `--user-data-dir=${userData}`,
+        "--virtual-time-budget=8000",
+        "--dump-dom",
+        `file://${hostPath}`,
+      ],
+      { encoding: "utf8", timeout: 25000 },
+    );
+    server.close();
+    const probe = dumped.stdout.match(/<pre id="probe">([\s\S]*?)<\/pre>/);
+    expect(probe, dumped.stderr.slice(0, 500)).toBeTruthy();
+    const body = JSON.parse(probe![1].replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
+    expect(body.title).toBe("isolation-host");
+    expect(body.xss).toBeNull();
+    expect(body.sandbox).toBe("");
+    expect(body.access === "null-document" || String(body.access).startsWith("threw:")).toBe(true);
+    expect(body.hostColor).toContain("1, 2, 3");
+    expect(body.hostColor).not.toContain("255, 0, 0");
+    expect(hits).toEqual([]);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }, 30000);
+});
+
+function awaitListen(server: http.Server): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (!address || typeof address === "string") {
+        reject(new Error("probe server did not bind"));
+        return;
+      }
+      resolve(address.port);
+    });
+  });
+}

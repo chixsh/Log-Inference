@@ -23,10 +23,10 @@
 
 U1 记录在 `docs/UX-U1.md`（本次交接范围，不是事先另有的已批准视觉稿）。参考图 `01-result-detail.jpg` 仍只是版式参考。
 
-- 顶部是执行来源，不是核验通过横幅。运行态（completed / stopped / failed 等）不等于验证 PASS。系统核验结论固定显示「未提供」。
+- 顶部标题是「入口未由接口记录」。模型名只用来说明当前代码规则会对应哪个入口，不是本任务的执行记录。运行态（completed / stopped / failed 等）不等于验证 PASS。系统核验结论固定显示「未提供」。
 - 可选摘要只认报告首行字面 `# <结论> · HIGH|MED|LOW`。认不出则结论和置信档都是「未提供」，不从正文、任务状态或 result.json 猜测。不依赖未合并的 v1.2.3 路径标题。
 - 主区域优先渲染**本任务**已有的 `report.md`（既有 `GET /api/v1/tasks/{id}/artifacts/report.md`）。v1.2.2 的 A–E 报告整篇可读、可下载。原文切换和下载走同一产物 URL。没有 `report.md` 时写明 not generated，不把它当成通过或失败。
-- Markdown 按不可信内容渲染：不执行原始 HTML。围栏语言仍是 `mermaid`，绘图用 Pele 1.13.0（`links`/`images` 关闭），画失败时留下原文，不退回 Mermaid.js。证据链接只指向本文已有标题，或本任务产物列表里的文件名。
+- Markdown 按不可信内容渲染：不执行原始 HTML。围栏语言仍是 `mermaid`。图由本 PR 新增的 Pele 1.13.0 画出（`links`/`images` 关闭），只放在空 sandbox 的 srcdoc iframe 里，不插入宿主 DOM。画失败或隔离失败时留下原文。`main` 上原先没有 Mermaid.js 渲染器。证据链接只指向本文已有标题，或本任务产物列表里的文件名。
 - `result.json` 传统查看器保留，报告缺失、损坏或读取失败时也不收起。
 - 侧边仍是产物 ZIP、完整日志、产物列表、会话摘要。摘要里的结果行是任务运行态。
 

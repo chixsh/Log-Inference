@@ -1,7 +1,7 @@
 "use client";
 
-import { Component, useEffect, useId, useState, type ReactNode } from "react";
-import { renderPeleDiagram } from "@/lib/pele-diagram";
+import { Component, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { assignDiagramFrame, renderPeleDiagram } from "@/lib/pele-diagram";
 
 export function PeleDiagram({ source }: { source: string }) {
   return (
@@ -13,13 +13,16 @@ export function PeleDiagram({ source }: { source: string }) {
 
 function PeleDrawing({ source }: { source: string }) {
   const reactId = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const [svg, setSvg] = useState<string | null>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
 
   useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
     let cancel = false;
-    setSvg(null);
     setFailed(null);
+    setShown(false);
     const body = source.trim();
     if (!body) {
       setFailed("This diagram is empty.");
@@ -27,8 +30,10 @@ function PeleDrawing({ source }: { source: string }) {
     }
     try {
       const drawn = renderPeleDiagram(body, `u1${reactId}`);
-      if (!cancel) setSvg(drawn.svg);
+      assignDiagramFrame(frame, drawn.svg);
+      if (!cancel) setShown(true);
     } catch (error) {
+      frame.removeAttribute("srcdoc");
       if (!cancel) setFailed(error instanceof Error ? error.message : "Pele could not draw this diagram.");
     }
     return () => {
@@ -36,30 +41,32 @@ function PeleDrawing({ source }: { source: string }) {
     };
   }, [reactId, source]);
 
-  if (failed) {
-    return <DiagramSource source={source} note={failed} />;
-  }
-  if (!svg) {
-    return <DiagramSource source={source} note="Drawing diagram with Pele… the original source stays visible." />;
-  }
   return (
     <figure className="my-3 space-y-2">
-      <div
-        className="pele-host overflow-auto rounded-lg border border-line bg-[#070d18] p-3 [&_svg]:h-auto [&_svg]:max-w-full"
-        data-testid="pele-svg"
-        dangerouslySetInnerHTML={{ __html: svg }}
+      <iframe
+        ref={frameRef}
+        title="Diagram"
+        sandbox=""
+        referrerPolicy="no-referrer"
+        scrolling="yes"
+        data-testid="diagram-frame"
+        className={`w-full rounded-lg border border-line bg-[#070d18] ${shown ? "h-[420px]" : "hidden"}`}
       />
-      <details className="rounded-lg border border-line bg-[#070d18] px-3 py-2 text-xs text-muted">
-        <summary className="cursor-pointer">Diagram source</summary>
-        <pre className="mt-2 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-5 text-[#d5deea]">{source}</pre>
-      </details>
+      {failed ? <DiagramSource source={source} note={failed} /> : null}
+      {!failed && !shown ? <DiagramSource source={source} note="Drawing diagram with Pele… the original source stays visible." /> : null}
+      {shown ? (
+        <details className="rounded-lg border border-line bg-[#070d18] px-3 py-2 text-xs text-muted">
+          <summary className="cursor-pointer">Diagram source</summary>
+          <pre className="mt-2 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-5 text-[#d5deea]">{source}</pre>
+        </details>
+      ) : null}
     </figure>
   );
 }
 
 function DiagramSource({ source, note }: { source: string; note: string }) {
   return (
-    <figure className="my-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2" data-testid="diagram-fallback">
+    <figure className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2" data-testid="diagram-fallback">
       <figcaption className="whitespace-pre-wrap text-xs text-amber-100/90">{note}</figcaption>
       <pre className="mt-2 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-5 text-[#d5deea]">{source}</pre>
     </figure>

@@ -13,7 +13,8 @@ import { displayTaskId, formatBytes, formatUtc, shortId } from "@/lib/format";
 import {
   classifyReportFetch,
   displayVerification,
-  entrypointCopy,
+  ENTRY_HEADING,
+  unrecordedEntryHint,
   type ReportPhase,
 } from "@/lib/report-view";
 
@@ -123,7 +124,7 @@ export default function ResultPage() {
     taskStatus: task?.status ?? "",
     resultJsonText: legacyText,
   });
-  const provenance = entrypointCopy(task?.model ?? "");
+  const entryHint = unrecordedEntryHint(task?.model ?? "");
   const reportHref = `/api/v1/tasks/${id}/artifacts/report.md`;
 
   async function copyJson() {
@@ -155,8 +156,10 @@ export default function ResultPage() {
 
       {taskError ? <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">{taskError}</div> : null}
 
-      <section className="rounded-xl border border-line bg-card px-4 py-4" data-testid="provenance">
-        <div className="text-[11px] uppercase tracking-[0.14em] text-faint">Execution provenance</div>
+      <section className="rounded-xl border border-line bg-card px-4 py-4" data-testid="entry-record">
+        <div className="text-[11px] uppercase tracking-[0.14em] text-faint" data-testid="entry-heading">
+          {ENTRY_HEADING}
+        </div>
         <div className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <Fact label="Runtime task state" testId="task-state" value={task?.status ?? "—"} />
           <Fact label="Author conclusion" testId="author-conclusion" value={reportPhase === "loading" ? "…" : author.conclusion} />
@@ -171,9 +174,10 @@ export default function ResultPage() {
               ? " No explicit leading “# … · HIGH|MED|LOW” line was recognized, so the conclusion and tier stay 未提供. They are not guessed from the report body, task state, or result.json."
               : " The conclusion and tier were taken only from an explicit leading “# … · HIGH|MED|LOW” line. That line is author text, not a system pass."}
         </p>
-        <p className="mt-2 text-xs leading-5 text-muted" data-testid="entrypoint">
-          <span className="text-text">{task ? provenance.title : "Entrypoint unknown until the task loads."}</span>{" "}
-          {task ? provenance.detail : "The page does not infer the runtime from skill id or from report prose."}
+        <p className="mt-2 text-xs leading-5 text-muted" data-testid="entry-hint">
+          {task
+            ? entryHint.text
+            : "任务详情尚未加载。即便加载成功，接口也不会带上入口记录。上面的模型名规则只有在任务记录到达之后才能套用，并且仍然不是执行记录。"}
         </p>
         {task?.failure_reason ? <p className="mt-2 text-xs text-red-200">Runtime failure note: {task.failure_reason}</p> : null}
       </section>

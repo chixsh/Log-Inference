@@ -56,8 +56,6 @@ export interface EvidenceContext {
 }
 
 const EXPLICIT_AUTHOR_LINE = /^#\s+(.+?)\s+·\s+(HIGH|MED|LOW)$/;
-const UNSAFE_SVG =
-  /<\s*script\b|<\s*foreignObject\b|<\s*iframe\b|<\s*embed\b|<\s*object\b|<\s*link\b|<\s*a\b|javascript\s*:|data\s*:\s*text\/html|\son[a-z]+\s*=/i;
 
 export function classifyReportFetch(input: {
   taskLoaded: boolean;
@@ -106,26 +104,29 @@ export function displayVerification(input: {
   return { conclusion: author.conclusion, tier: author.tier, systemVerdict: "未提供" };
 }
 
-/** Same model-id condition as `agentBackend()` — not an API field. */
+/** Same model-id condition as `agentBackend()`. Not a field on the task, and not a record that this task ran. */
 export function impliedEntrypoint(modelId: string): ImpliedEntrypoint {
   if (modelId === "grok-4.7" || modelId.startsWith("grok-")) return "acp-adapter";
   if (modelId === "qmodel_38max") return "acp-adapter";
   return "v1-stub";
 }
 
-export function entrypointCopy(modelId: string): { entrypoint: ImpliedEntrypoint; title: string; detail: string } {
-  const entrypoint = impliedEntrypoint(modelId);
-  if (entrypoint === "acp-adapter") {
-    return {
-      entrypoint,
-      title: "ACP adapter selected",
-      detail: `Model id ${modelId} selects agent-adapter.mjs in container-runtime.ts. The task API has no field proving that CLI loaded the Skill body or that a model validated a conclusion. Skill id is not this signal.`,
-    };
-  }
+export const ENTRY_HEADING = "入口未由接口记录";
+
+/**
+ * What the current model-name rule would select. The task payload has no entrypoint field,
+ * so this text must not be read as proof the process started, that a stub wrote the files,
+ * or that SKILL.md ran. Task status is not an input.
+ */
+export function unrecordedEntryHint(modelId: string): { ruleWouldInfer: ImpliedEntrypoint; text: string } {
+  const ruleWouldInfer = impliedEntrypoint(modelId);
+  const route =
+    ruleWouldInfer === "acp-adapter"
+      ? `按当前模型名规则，model id “${modelId}” 会对应 agent-adapter.mjs。`
+      : `按当前模型名规则，model id “${modelId || "(empty)"}” 会对应 agent-stub.mjs。`;
   return {
-    entrypoint,
-    title: "V1 stub (simulated)",
-    detail: `Model id ${modelId || "(empty)"} selects agent-stub.mjs. The stub writes demo result.json and report.md. That is not Skill execution and not model validation. Skill id is not this signal.`,
+    ruleWouldInfer,
+    text: `${route}接口没有记录本任务实际使用的入口，也没有记录启动是否成功。这不是本任务的执行记录，不能证明这些文件由 stub 写成，也不能证明 SKILL.md 已加载或已执行。`,
   };
 }
 
@@ -259,14 +260,6 @@ export function resolveEvidenceHref(dest: string, ctx: EvidenceContext): string 
   if (!ctx.artifactNames.has(raw)) return null;
   if (!/^[0-9a-f-]{36}$/i.test(ctx.taskId)) return null;
   return `/api/v1/tasks/${ctx.taskId}/artifacts/${encodeURIComponent(raw)}`;
-}
-
-/** Second gate after Pele. Pele's own escaping is not treated as sufficient to insert markup. */
-export function diagramSvgIsSafe(svg: string): boolean {
-  const trimmed = svg.trim();
-  if (!trimmed.startsWith("<svg") && !/^<\?xml[^>]*>\s*<svg/i.test(trimmed)) return false;
-  if (UNSAFE_SVG.test(trimmed)) return false;
-  return true;
 }
 
 export function uniqueHeadingId(text: string, used: Set<string>): string {

@@ -5,12 +5,13 @@ import { describe, expect, it } from "vitest";
 import {
   classifyReportFetch,
   displayVerification,
+  ENTRY_HEADING,
   impliedEntrypoint,
   inlinePlain,
-  diagramSvgIsSafe,
   parseReportMarkdown,
   recognizeLeadingSummary,
   resolveEvidenceHref,
+  unrecordedEntryHint,
   type EvidenceContext,
 } from "../src/lib/report-view";
 
@@ -88,6 +89,34 @@ describe("U1 report display", () => {
     expect(impliedEntrypoint("grok-other")).toBe("acp-adapter");
     expect(impliedEntrypoint("qmodel_38max")).toBe("acp-adapter");
     expect(impliedEntrypoint("ota-scene-reconstruct")).toBe("v1-stub");
+  });
+
+  it("describes model-name routing as an unrecorded inference", () => {
+    expect(ENTRY_HEADING).toBe("入口未由接口记录");
+    for (const status of ["completed", "stopped", "failed", "running"]) {
+      expect(displayVerification({ reportMarkdown: null, taskStatus: status, resultJsonText: "{\"match\":true}" }).systemVerdict).toBe(
+        "未提供",
+      );
+    }
+    const qwen = unrecordedEntryHint("qwen3-72b-instruct");
+    const grok = unrecordedEntryHint("grok-4.7");
+    const empty = unrecordedEntryHint("");
+    const skillShaped = unrecordedEntryHint("ota-scene-reconstruct");
+    for (const hint of [qwen, grok, empty, skillShaped]) {
+      expect(hint.text).toContain("不是本任务的执行记录");
+      expect(hint.text).toContain("不能证明这些文件由 stub 写成");
+      expect(hint.text).toContain("不能证明 SKILL.md 已加载或已执行");
+      expect(hint.text).not.toContain("ACP adapter selected");
+      expect(hint.text).not.toContain("V1 stub (simulated)");
+      expect(hint.text).not.toContain("Execution provenance");
+    }
+    expect(qwen.ruleWouldInfer).toBe("v1-stub");
+    expect(qwen.text).toContain("会对应 agent-stub.mjs");
+    expect(grok.ruleWouldInfer).toBe("acp-adapter");
+    expect(grok.text).toContain("会对应 agent-adapter.mjs");
+    expect(empty.ruleWouldInfer).toBe("v1-stub");
+    expect(skillShaped.ruleWouldInfer).toBe("v1-stub");
+    expect(unrecordedEntryHint("qwen3-72b-instruct").text).toBe(qwen.text);
   });
 
   it("distinguishes a missing report from a fetch error and from loading", () => {
@@ -190,11 +219,5 @@ describe("U1 report display", () => {
     }
     const headings = parsed.blocks.filter((block) => block.type === "heading").map((block) => (block.type === "heading" ? block.id : ""));
     expect(headings).toContain("b-推断");
-    expect(diagramSvgIsSafe("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>")).toBe(true);
-    expect(diagramSvgIsSafe("<svg><script>alert(1)</script></svg>")).toBe(false);
-    expect(diagramSvgIsSafe("<svg><foreignObject><div>x</div></foreignObject></svg>")).toBe(false);
-    expect(diagramSvgIsSafe("<svg onload=\"alert(1)\"></svg>")).toBe(false);
-    expect(diagramSvgIsSafe("<svg><a href=\"https://example.com\">x</a></svg>")).toBe(false);
-    expect(diagramSvgIsSafe("not svg")).toBe(false);
   });
 });

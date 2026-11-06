@@ -59,15 +59,3 @@ body {
 .pulse-dot {
   animation: pulse-dot 1.4s ease-in-out infinite;
 }
-
-.pele-host {
-  --pele-bg: #070d18;
-  --pele-fg: #e7eef8;
-  --pele-muted: #8ea0bd;
-  --pele-line: #9eb0c9;
-  --pele-surface: #121c33;
-  --pele-surface-alt: #1a2742;
-  --pele-border: #35548a;
-  --pele-accent: #7dd3fc;
-  --pele-font: var(--font-geist-sans), "Segoe UI", sans-serif;
-}
