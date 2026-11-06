@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
+import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -15,11 +17,16 @@ const IMPORT = {
 };
 
 const LEGACY = `short description\n\nIMPORT path=/data/task/imports/bug.log bytes=12050 sha256=${"ab".repeat(32)}\n`;
+const OTA_SKILL_FILE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../skills/ota-scene-reconstruct/SKILL.md",
+);
 
-function writeSkill(root: string, id: string, markdown: string): void {
+function writeSkill(root: string, id: string, markdown: string, skillBody = "PROJECT_SKILL_BODY\n"): void {
   const dir = path.join(root, id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "PROMPT-TEMPLATE.md"), markdown);
+  fs.writeFileSync(path.join(dir, "SKILL.md"), skillBody);
 }
 
 const DEMO_TEMPLATE = `# demo
@@ -67,12 +74,15 @@ describe("composePrompt", () => {
     expect(text).toContain("Skill: demo-skill");
     expect(text).toContain("Task description (hypothesis entrance only, R-GAP-15):");
     expect(text).toContain("禁言失败后进度一直 0");
-    expect(text).toContain("Load and follow skills/demo-skill/SKILL.md");
+    const skillFile = path.join(root, "demo-skill", "SKILL.md");
+    expect(text).toContain(`Load and follow ${skillFile}`);
+    expect(text).toContain(createHash("sha256").update("PROJECT_SKILL_BODY\n").digest("hex"));
+    expect(text).not.toContain("skills/demo-skill/SKILL.md");
     expect(text).toContain("busy ≠ unreachable");
     expect(text).toContain("## A 硬事实");
     expect(text).toContain(`IMPORT path=${IMPORT.path} bytes=${IMPORT.size} sha256=${IMPORT.sha256}`);
     expect(text).toContain("现象：{一句话症状}");
-    expect(text.indexOf("现象：{一句话症状}")).toBeLessThan(text.indexOf("Load and follow skills/demo-skill/SKILL.md"));
+    expect(text.indexOf("现象：{一句话症状}")).toBeLessThan(text.indexOf(`Load and follow ${skillFile}`));
     expect(text).not.toContain("NOT_THE_SPINE");
 
     writeSkill(root, "english-skill", "## execute-template\n\n```text\nENGLISH_FENCE_BODY\n```\n");
@@ -129,7 +139,7 @@ describe("composePrompt", () => {
     });
     expect(skipped).toContain("Skill: demo-skill");
     expect(skipped).toContain("禁言失败后进度一直 0");
-    expect(skipped).toContain("Load and follow skills/demo-skill/SKILL.md");
+    expect(skipped).toContain(`Load and follow ${path.join(root, "demo-skill", "SKILL.md")}`);
     expect(skipped).toContain(`IMPORT path=${IMPORT.path}`);
 
     const later = composePrompt("", [IMPORT], {
@@ -149,7 +159,9 @@ describe("composePrompt", () => {
     });
     expect(text).toContain("Skill: ota-scene-reconstruct");
     expect(text).toContain("无问题描述");
-    expect(text).toContain("Load and follow skills/ota-scene-reconstruct/SKILL.md");
+    const skillFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../skills/ota-scene-reconstruct/SKILL.md");
+    expect(text).toContain(`Load and follow ${path.resolve(skillFile)}`);
+    expect(text).toContain(createHash("sha256").update(fs.readFileSync(skillFile)).digest("hex"));
     expect(text).toContain("hypothesis entrance only (R-GAP-15)");
     expect(text).toContain("busy ≠ unreachable");
     expect(text).toContain("## E 天花板");
@@ -229,7 +241,7 @@ describe("orchestrator create compose", () => {
     const stored = path.join(stack.dir, created.task_id, "imports", "scene.log");
     expect(first).toContain("Skill: ota-scene-reconstruct");
     expect(first).toContain("禁言失败后进度一直 0");
-    expect(first).toContain("Load and follow skills/ota-scene-reconstruct/SKILL.md");
+    expect(first).toContain(`Load and follow ${OTA_SKILL_FILE}`);
     expect(first).toContain("Task description is a hypothesis entrance only (R-GAP-15)");
     expect(first).toContain("## A 硬事实");
     expect(first).toContain("现象：{一句话症状");
@@ -272,7 +284,7 @@ describe("orchestrator create compose", () => {
     const first = session.prompts[0]?.text ?? "";
     expect(first).toContain("Skill: ota-scene-reconstruct");
     expect(first).toContain("禁言失败后进度一直 0");
-    expect(first).toContain("Load and follow skills/ota-scene-reconstruct/SKILL.md");
+    expect(first).toContain(`Load and follow ${OTA_SKILL_FILE}`);
     expect(first).toContain("## E 天花板");
     expect(first).not.toMatch(/^IMPORT path=\S+ bytes=\d+ sha256=[a-f0-9]{64}$/m);
 
@@ -321,7 +333,7 @@ describe("orchestrator create compose", () => {
     const second = readPrompts()[1]?.text ?? "";
     expect(second).toContain("Skill: ota-scene-reconstruct");
     expect(second).toContain("禁言失败后进度一直 0");
-    expect(second).toContain("Load and follow skills/ota-scene-reconstruct/SKILL.md");
+    expect(second).toContain(`Load and follow ${OTA_SKILL_FILE}`);
 
     await stack.orch.execute(created.task_id, { prompt: " " });
     await waitFor(() => {

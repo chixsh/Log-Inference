@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import { bindProjectSkillPrompt, defaultSkillsRoot } from "./project-skill.mjs";
 
 // The orchestrator speaks one JSON object per line. Grok and Qoder speak ACP JSON-RPC.
 // This process is the line-protocol peer and the ACP client.
@@ -65,8 +66,10 @@ function skillOwnsPromptTemplate(skillName, skillsRoot) {
 export function selectAcpPrompt({ backend, skillName, text, skillsRoot, firstTurn }) {
   const raw = String(text ?? "");
   if (!firstTurn) return raw;
-  if (skillOwnsPromptTemplate(skillName, skillsRoot)) return raw;
-  return buildAcpPrompt({ backend, skillName, text: raw });
+  const root = skillsRoot ?? defaultSkillsRoot();
+  const bound = bindProjectSkillPrompt(raw, skillName, root);
+  if (skillOwnsPromptTemplate(skillName, root)) return bound;
+  return buildAcpPrompt({ backend, skillName, text: bound });
 }
 
 export function buildAcpPrompt({ backend, skillName, text }) {

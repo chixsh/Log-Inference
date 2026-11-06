@@ -4,9 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { fileURLToPath } from "node:url";
 import { MAX_IMPORT_BYTES, MAX_IMPORT_FILES, MAX_IMPORT_TOTAL_BYTES, type ImportFile } from "@vtask/shared";
 import { HttpError } from "./http-error.js";
+import { bindProjectSkillPrompt, defaultSkillsRoot, ProjectSkillError } from "./project-skill.mjs";
 import { assertSafeFilename, realpathInside } from "./sandbox.js";
 
 export interface StagedImport {
@@ -81,7 +81,15 @@ export function composePrompt(userText: string, imports: ImportFile[], options?:
   ];
   if (template.description) parts.push("", template.description);
   parts.push("", template.execute);
-  return appendImportLines(parts.join("\n"), imports);
+  if (!skillId) throw new HttpError(400, "bad_request", "Skill id is required");
+  let spine = parts.join("\n");
+  try {
+    spine = bindProjectSkillPrompt(spine, skillId, options?.skillsRoot ?? defaultSkillsRoot());
+  } catch (error) {
+    if (error instanceof ProjectSkillError) throw new HttpError(400, "bad_request", error.message);
+    throw error;
+  }
+  return appendImportLines(spine, imports);
 }
 
 function shouldUseTemplate(userText: string, options?: ComposePromptOptions): boolean {
@@ -153,17 +161,6 @@ function extractExecuteTemplate(markdown: string): string | null {
     return null;
   }
   return null;
-}
-
-function defaultSkillsRoot(): string {
-  let dir = path.dirname(fileURLToPath(import.meta.url));
-  for (let i = 0; i < 8; i++) {
-    if (fs.existsSync(path.join(dir, "pnpm-workspace.yaml"))) return path.join(dir, "skills");
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../skills");
 }
 
 function readSkillTemplate(skillId: string, skillsRoot?: string): SkillPromptTemplate | null {
